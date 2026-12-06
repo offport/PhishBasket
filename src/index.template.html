@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<!-- PhishBasket {{VERSION}} — check a saved email for signs of phishing, in your browser.
+     This single file is the whole program. It is built from the files in src/ by build.py.
+     Includes jsQR (c) Cosmo Wolfe, Apache License 2.0, for reading QR codes in pictures. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Phish Basket</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230a0a0b'/%3E%3Cpath d='M5 21 24 7 43 21' stroke='%23eceae6' stroke-width='2.4' fill='none'/%3E%3Cpath d='M10 19Q20 8 31 19Q20 30 10 19ZM31 19 39 13V25Z' stroke='%23f01818' stroke-width='2.4' fill='%23401010'/%3E%3Cpath d='M5 21 24 34 43 21V43H5Z' stroke='%23eceae6' stroke-width='2.4' fill='%230a0a0b'/%3E%3C/svg%3E">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path class="pb-ln" d="M5 21 24 7 43 21"/><path class="pb-rf" d="M10 19Q20 8 31 19Q20 30 10 19Z"/><path class="pb-rf" d="M31 19 39 13V25Z"/><rect class="pb-rd" x="15" y="15.5" width="4" height="4"/><path class="pb-lf" d="M5 21 24 34 43 21V43H5Z"/></svg>
+      <span>Phish Basket</span>
+    </div>
+    <button class="mode" id="mode" type="button" aria-label="Switch between dark and light"><span>Dark</span><i></i><span>Light</span></button>
+  </div>
+
+  <header class="frame stack">
+    <p class="tag">Phishing email check <span class="side">v{{VERSION}}</span></p>
+    <h1>Is this email phishing? <span class="red">The email never leaves this page.</span></h1>
+    <p class="dim" style="max-width:74ch">Save a suspicious email as a file, drop it here, and see every red flag explained: a forged sender, links that go somewhere else, risky attachments, pressure in the wording.</p>
+    <figure class="fig"><div class="plate">{{FIGURE}}</div>
+      <figcaption>A saved email goes in, a score and a list of red flags come out. The email stays on this computer.</figcaption></figure>
+    <div class="net" id="net-box">
+      <button class="switch" id="net" type="button" aria-pressed="false"><i></i><span id="net-label">Offline</span></button>
+      <div class="stack" style="gap:6px;flex:1">
+        <p class="small" id="net-text"></p>
+        <div class="rowx small dim" id="net-opts" hidden><label for="dns">Ask this DNS service:</label>
+          <select id="dns"><option value="cloudflare">Cloudflare (cloudflare-dns.com)</option><option value="google">Google (dns.google)</option></select></div>
+      </div>
+    </div>
+    <div class="note err" id="fatal" hidden></div>
+  </header>
+
+  <section class="frame stack" id="step1">
+    <p class="tag">Step 1 · save the email as a file</p>
+    <p class="dim small" style="max-width:78ch">Forwarding the email is not enough: forwarding throws away the hidden lines that show where it really came from. Save the original instead. Pick your mail app:</p>
+    <div>
+      <details class="how"><summary>Gmail <span>in a browser</span></summary><ol>
+        <li>Open the email.</li><li>Click the <b>three dots</b> at the top right of the message (next to Reply).</li><li>Choose <b>Download message</b>. You get a file ending in <code>.eml</code>.</li></ol></details>
+      <details class="how"><summary>Outlook <span>outlook.com, Microsoft 365 in a browser, new Outlook</span></summary><ol>
+        <li>Open the email.</li><li>Click the <b>three dots</b> (More actions) at the top right of the message.</li><li>Choose <b>Download</b>, then <b>Download as EML</b>. In the new Outlook for Windows it is called <b>Save as</b>.</li></ol></details>
+      <details class="how"><summary>Outlook, classic <span>the older Windows program</span></summary><ol>
+        <li>Classic Outlook saves emails as <code>.msg</code> files, which this version cannot read yet.</li><li>Easiest: open the same mailbox in a browser and follow the Outlook steps above.</li>
+        <li>Or: open the email, choose <b>File</b>, then <b>Properties</b>, copy everything in the <b>Internet headers</b> box and paste it below. This checks the sender and the route, but not the links or attachments.</li></ol></details>
+      <details class="how"><summary>Apple Mail <span>Mac</span></summary><ol>
+        <li>Select the email.</li><li>Choose <b>File</b>, then <b>Save As</b>.</li><li>Set <b>Format</b> to <b>Raw Message Source</b> and save.</li></ol></details>
+      <details class="how"><summary>Thunderbird</summary><ol>
+        <li>Select the email.</li><li>Press <b>Ctrl+S</b> (Mac: Cmd+S), or open the menu and choose <b>Save As</b>, then <b>File</b>.</li><li>You get a file ending in <code>.eml</code>.</li></ol></details>
+      <details class="how"><summary>Yahoo Mail <span>in a browser</span></summary><ol>
+        <li>Open the email.</li><li>Click the <b>three dots</b> (More) above the message and choose <b>View raw message</b>.</li><li>Select everything on the page that opens, copy it, and paste it below.</li></ol></details>
+      <details class="how"><summary>On a phone</summary>
+        <p>Most phone mail apps cannot save the original. Open the same mailbox in a browser on a computer and follow the steps for it above.</p></details>
+    </div>
+  </section>
+
+  <section class="frame stack" id="step2">
+    <p class="tag">Step 2 · drop it here <span class="side" id="file-name"></span></p>
+    <div class="drop" id="drop">
+      <b>Drop the saved email here</b>
+      <div class="rowx" style="justify-content:center">
+        <button class="btn btn-primary" id="pick" type="button">Choose a file</button>
+        <button class="btn" id="sample" type="button">Try a made-up example</button>
+      </div>
+      <span class="small dim">.eml files, or any text file holding the raw message</span>
+      <input type="file" id="file" accept=".eml,.txt,message/rfc822,text/plain" hidden>
+    </div>
+    <details class="more" id="paste-box"><summary>Or paste the raw message or its headers</summary>
+      <textarea id="paste" spellcheck="false" autocomplete="off" aria-label="Raw message or headers" placeholder="Received: from ...&#10;From: ...&#10;Subject: ..."></textarea>
+      <div class="rowx"><button class="btn" id="paste-go" type="button">Check this text</button></div>
+    </details>
+    <div class="note err" id="read-err" hidden role="alert"></div>
+  </section>
+
+  <section class="frame stack" id="result" hidden>
+    <p class="tag">Result <span class="side" id="result-side"></span></p>
+    <div class="verdict" id="verdict">
+      <div class="dial"><b id="score">0</b><span>out of 100</span></div>
+      <div class="stack" style="gap:10px">
+        <h2 id="label"></h2>
+        <p id="advice" style="max-width:66ch"></p>
+        <div class="meter"><i id="meter"></i><u style="left:15%"></u><u style="left:40%"></u><u style="left:70%"></u></div>
+        <div class="scale"><span>0 no red flags</span><span>15 some</span><span>40 suspicious</span><span>70+ very likely phishing</span></div>
+      </div>
+    </div>
+    <dl class="facts" id="facts"></dl>
+
+    <div class="net" id="online-box">
+      <div class="stack" style="gap:8px;flex:1">
+        <p class="small" id="online-text"></p>
+        <div class="rowx"><button class="btn" id="online-run" type="button" disabled>Run the online checks</button><span class="status" id="online-status"></span></div>
+        <p class="small dim" id="online-log" hidden></p>
+      </div>
+    </div>
+
+    <div class="stack" id="findings"></div>
+
+    <div class="group" id="links-box" hidden><h2 class="sub">Every link in the mail <small id="links-count"></small></h2>
+      <div class="tscroll"><table><thead><tr><th>Really goes to</th><th>Shown as</th><th>Problems</th></tr></thead><tbody id="links"></tbody></table></div></div>
+    <div class="group" id="atts-box" hidden><h2 class="sub">Attachments and pictures <small id="atts-count"></small></h2>
+      <div class="tscroll"><table><thead><tr><th>Name</th><th>Kind</th><th>Size</th><th>Problems</th><th>Fingerprint (SHA-256)</th></tr></thead><tbody id="atts"></tbody></table></div></div>
+    <div class="group" id="route-box" hidden><h2 class="sub">The route it took <small>oldest first</small></h2>
+      <div class="tscroll"><table><thead><tr><th>#</th><th>Handed over by</th><th>Received by</th><th>Address</th><th>Time</th><th>Wait</th></tr></thead><tbody id="route"></tbody></table></div></div>
+    <div class="group"><h2 class="sub">The message, shown safely <small>text only: no pictures loaded, nothing clickable</small></h2>
+      <div class="view" id="view"></div></div>
+    <details class="more"><summary>The hidden header lines</summary><div class="raw" id="raw"></div></details>
+
+    <div class="rowx" id="save-row">
+      <button class="btn" id="save-report" type="button">Save the report</button>
+      <button class="btn" id="save-iocs" type="button">Save links and addresses for IOCLens</button>
+      <button class="btn" id="save-json" type="button">Save as JSON</button>
+      <button class="btn" id="print" type="button">Print</button>
+      <button class="btn" id="again" type="button">Check another email</button>
+    </div>
+  </section>
+
+  <section class="frame stack before">
+    <p class="tag">Before you rely on it</p>
+    <ul class="plain">
+      <li><b>“No red flags found” does not mean safe.</b> A phishing mail sent from a hacked real account passes every technical check. If a mail asks for money, a password or a sudden favour, confirm with the sender by phone or in person.</li>
+      <li><b>A high score does not prove fraud either.</b> Badly set up newsletters trip some of the same wires. Read the reasons; they matter more than the number.</li>
+      <li><b>Do not open the attachments to “see what they are”.</b> PhishBasket reads them without opening them; you should not open them at all.</li>
+      <li><b>The wording check understands English only.</b> The sender, link and attachment checks work in any language.</li>
+      <li><b>Browser extensions can read any page.</b> For a sensitive email, use a private window with extensions switched off.</li>
+    </ul>
+    <footer><span>PhishBasket v{{VERSION}}</span><span>one file · offline unless you switch the online checks on</span></footer>
+  </section>
+
+  <details class="frame about" id="about">
+    <summary class="tag">About Phish Basket <span class="side">technical details</span><span class="chev"></span></summary>
+    <div class="about-body">
+      <div><h3>What it is</h3>
+        <p>PhishBasket is an email triage tool that runs entirely inside one web page. It parses a saved message (<code>.eml</code>, RFC 5322 with MIME), extracts the headers, body, links and attachments, and applies a set of checks for the techniques phishing mail uses. The result is a score from 0 to 100 with every contributing reason listed. There is no account, no server and no installer.</p></div>
+      <div><h3>Why it is useful</h3>
+        <ul>
+          <li><b>A second opinion on the one mail that got through.</b> Mail providers filter with far more data than a single page has, but they still let some phishing in. This shows why a particular mail looks wrong.</li>
+          <li><b>It explains, so you learn.</b> Each finding says what was seen and why it matters, in plain words, with the header line or link it came from.</li>
+          <li><b>The email stays private.</b> The well-known header analysers are websites: using them means pasting a private message into someone else's server. Here the message is read by your browser and goes nowhere.</li>
+          <li><b>It reads attachments without opening them</b>, and gives their SHA-256 fingerprints for lookup elsewhere.</li>
+        </ul></div>
+      <div><h3>When to use it</h3>
+        <ul>
+          <li>An email asks you to sign in, pay, or open something, and you are not sure it is real.</li>
+          <li>You want to show a colleague or relative why a mail is fake.</li>
+          <li>You triage reported phishing and want the indicators (links, hosts, sending address, file hashes) in one place. The export is a plain list that IOCLens accepts.</li>
+        </ul></div>
+      <div><h3>When not to use it</h3>
+        <ul>
+          <li>As a spam filter or as protection: it checks one mail when you ask, and blocks nothing.</li>
+          <li>As proof that a mail is safe. A compromised real mailbox, a brand-new clean domain or a text-only request for money can score zero.</li>
+          <li>As forensic evidence: every header below the receiving server's own lines can be written by the sender.</li>
+          <li>To analyse what an attachment or linked site does. It looks at names, types and addresses, never at behaviour.</li>
+        </ul></div>
+      <div><h3>How it works</h3>
+        <ul>
+          <li><b>Parsing.</b> Headers are unfolded and RFC 2047 encoded words decoded. Multipart bodies are walked recursively; base64 and quoted-printable parts are decoded and text is converted from its declared character set.</li>
+          <li><b>Authentication, offline.</b> SPF, DKIM and DMARC cannot be evaluated without DNS. Offline, the page reads the <code>Authentication-Results</code> header that the receiving server stamped on arrival (and <code>Received-SPF</code>). Only the topmost one is trusted, because lower copies can be forged by the sender.</li>
+          <li><b>Sender.</b> Display name against address, known brand names against the sending domain, look-alike domains (character swaps, added words, one edit away, punycode), Reply-To and Return-Path against From, fake reply subjects.</li>
+          <li><b>Links.</b> Each <code>href</code> is compared with the text shown for it, after unwrapping the usual safe-link rewriters. Flags: bare IP hosts, <code>user@host</code> tricks, punycode, shorteners, throwaway endings, a brand in front of another domain, embedded redirects, forms and script links.</li>
+          <li><b>Attachments.</b> File endings, double endings, right-to-left override characters, and the first bytes of the file: a Windows program under another name, a password-locked ZIP, old Office formats. Pictures are scanned for QR codes with the built-in jsQR library, and a decoded address goes through the link checks.</li>
+          <li><b>Online checks, optional.</b> With the switch on, the page asks a DNS-over-HTTPS service (Cloudflare or Google) for the sender's SPF, DKIM and DMARC records. It then evaluates SPF for the sending server's address (RFC 7208: ip4, ip6, a, mx, include, exists, redirect, ten-lookup limit) and verifies each DKIM signature with the browser's Web Crypto (RFC 6376: simple and relaxed canonicalisation, RSA-SHA256, RSA-SHA1, Ed25519 where the browser has it). Only domain names are sent. The names asked are listed on the page.</li>
+          <li><b>Network policy.</b> The page's Content Security Policy is <code>default-src 'none'</code> with <code>connect-src</code> limited to those two DNS services. The browser blocks every other request the page could make, and scripts are allowed by hash only. With the switch off the page makes no request at all.</li>
+          <li><b>Score.</b> Each finding carries points. One topic counts once (for example SPF, whether read from the header or re-checked online), and the link, attachment and wording groups are capped so that one noisy area cannot fill the scale alone. 15, 40 and 70 are the steps between the four verdicts.</li>
+        </ul></div>
+      <div><h3>Limits</h3>
+        <ul>
+          <li>Outlook <code>.msg</code> files are not read yet. Save as <code>.eml</code>, or paste the headers.</li>
+          <li>The list of imitated brands is short and built in, and domain ownership is judged with a short list of two-part endings (<code>co.uk</code> and similar), not the full public suffix list.</li>
+          <li>The wording check is a list of English phrases. It does not understand meaning.</li>
+          <li>A DKIM re-check can fail on a genuine mail when the mail app altered the message while saving it, or when the sender has since replaced the key. The result recorded on arrival is the more reliable one.</li>
+          <li>SPF macros and the <code>ptr</code> mechanism are skipped. Domain age and reputation are not looked up: those services do not answer requests from a web page.</li>
+          <li>Links are never followed, so the page cannot tell where a shortener or a redirect ends.</li>
+          <li>This is version 0.1 with automated tests but no independent security review.</li>
+        </ul></div>
+    </div>
+  </details>
+</main>
+<script>
+{{JSQR}}
+</script>
+<script>
+{{CORE}}
+</script>
+<script>
+const VERSION = "{{VERSION}}";
+const SAMPLE_B64 = "{{SAMPLE}}";
+{{APP}}
+</script>
+</body>
+</html>

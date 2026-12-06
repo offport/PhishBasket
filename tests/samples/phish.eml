@@ -1,0 +1,75 @@
+Return-Path: <bounce@mailer-7731.example>
+Received: from mx.yourmail.example (mx.yourmail.example [192.0.2.10])
+	by inbox.yourmail.example with ESMTPS id abc123
+	for <you@yourmail.example>; Mon, 30 Nov 2026 09:14:42 +0000
+Received: from host-88.mailer-7731.example (host-88.mailer-7731.example [203.0.113.88])
+	by mx.yourmail.example with ESMTP id xyz789; Mon, 30 Nov 2026 09:14:40 +0000
+Authentication-Results: mx.yourmail.example;
+	spf=softfail (mx.yourmail.example: domain of transitioning bounce@mailer-7731.example does not designate 203.0.113.88 as permitted sender) smtp.mailfrom=bounce@mailer-7731.example;
+	dkim=none;
+	dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=paypa1-secure.example
+From: "PayPal Security" <service@paypa1-secure.example>
+Reply-To: account-team@helpdesk-mail.example
+To: undisclosed-recipients:;
+Subject: =?UTF-8?Q?Urgent=3A_your_account_will_be_suspended?=
+Date: Mon, 30 Nov 2026 09:14:38 +0000
+Message-ID: <20261130091438.7731@mailer-7731.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_outer"
+
+--=_outer
+Content-Type: multipart/alternative; boundary="=_alt"
+
+--=_alt
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Dear customer,
+
+We noticed unusual activity on your account. Your account will be suspended=
+ within 24 hours unless you verify your account.
+
+Sign in here: http://paypal.com.account-check.example/signin
+
+Scan the code in the attachment to confirm your payment details.
+
+--=_alt
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body style=3D"font-family:Arial">
+<p>Dear customer,</p>
+<p>We noticed <b>unusual activity</b> on your account. Your account will be=
+ suspended within 24 hours unless you verify your account.</p>
+<p><a href=3D"http://203.0.113.50/paypal/signin?id=3D7731">https://www.payp=
+al.com/signin</a></p>
+<p>Or use this link: <a href=3D"https://bit.ly/3xAmPlE">Restore access</a><=
+/p>
+<p>Scan the code in the attachment to confirm your payment details.</p>
+<img src=3D"http://track.mailer-7731.example/o.gif?u=3D7731" width=3D"1" he=
+ight=3D"1">
+</body></html>
+
+--=_alt--
+
+--=_outer
+Content-Type: text/html; name="Invoice_7731.pdf.html"
+Content-Disposition: attachment; filename="Invoice_7731.pdf.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PGZvcm0gYWN0aW9uPSdodHRwOi8vMjAzLjAuMTEzLjUwL2NvbGxlY3QnPjxpbnB1dCBuYW1lPSd1c2VyJz48aW5wdXQgdHlwZT0ncGFzc3dvcmQnIG5hbWU9J3Bhc3MnPjwvZm9ybT48L2JvZHk+PC9odG1sPg==
+
+--=_outer
+Content-Type: image/png; name="confirm.png"
+Content-Disposition: attachment; filename="confirm.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAN4AAADeAQAAAAB6HIMaAAABTklEQVR42u1YwQ0DMQhDzQA3Eqtn
+pAwQiWJD2lf7rStdFJ3S8LFcYyAWn9e2O3gHdYOG5RFzLJz6m8GHfVm/CAJtAovlds1YlgdsXoqi
+Xclnoo2dgPHTk2pxtKR04uYv0PLfb56V0VK3geTy4lZZt+UJSenZ0p5wzMxA70Wq60YSbeLc5mkI
+4BPGG7AyXW4T5ywTo3pNOcuSVZzwhRtAEjFD1xNmQkV+0Rw2yoSyJ4DPTcCg94KShauDUwz+6mq2
+sG7hWvSuEnClm7DfTraLXmKovAtdbtnMsL+tAgErk+X2tItlswl+C6MdPTW0EsbqxkaWW2oV21iF
+hzBa9AbLj+tG2YJ4D9Z8si7Ypd7f7nbakq6H+MwLwEixUSOP+lw2y7veepae0KvLJbdLfeYtnEZb
+iKU+89b4cB4ThPuEfgdrAeCJSRjt/XR5B/8t+ATSDgsG34zWrQAAAABJRU5ErkJggg==
+
+--=_outer--

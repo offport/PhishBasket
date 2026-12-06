@@ -1,0 +1,5 @@
+# The built page must be byte-identical on every system, or its fingerprint will not match.
+phishbasket.html -text
+phishbasket.html.sha256 -text
+src/vendor/* -text
+tests/samples/* -text

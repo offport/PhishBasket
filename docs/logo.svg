@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="160" height="160" role="img" aria-label="PhishBasket logo: a fish in a mail envelope">
+  <rect width="48" height="48" fill="#0a0a0b"/>
+  <path d="M5 21 24 7 43 21" stroke="#eceae6" stroke-width="2.2" fill="none"/>
+  <path d="M10 19Q20 8 31 19Q20 30 10 19ZM31 19 39 13V25Z" stroke="#f01818" stroke-width="2.2" fill="#3a0d0d"/>
+  <rect x="15" y="15.5" width="4" height="4" fill="#f01818"/>
+  <path d="M5 21 24 34 43 21V43H5Z" stroke="#eceae6" stroke-width="2.2" fill="#0a0a0b"/>
+</svg>

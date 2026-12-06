@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" role="img" aria-label="A saved email goes in, checks run on this computer, and a score with a list of red flags comes out. The line to the internet is open only if you switch it on, and then only domain names travel along it." style="font-family:var(--mono,'JetBrains Mono',Consolas,monospace);background:var(--bg,#0a0a0b)">
+<defs>
+<filter id="pb-gw" filterUnits="userSpaceOnUse" x="-500" y="-500" width="2000" height="1500"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="pb-gr" filterUnits="userSpaceOnUse" x="-500" y="-500" width="2000" height="1500"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect x="14" y="30" width="548" height="150" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9" stroke-dasharray="4 4"/>
+<text x="14" y="20" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="start" fill="var(--dim,#8f8c87)">THIS COMPUTER</text>
+<path d="M44 84 80 60 116 84" fill="none" stroke="var(--ink,#eceae6)" stroke-width="1.6"/>
+<path d="M54 82Q72 62 92 82Q72 102 54 82ZM92 82 106 71V93Z" fill="var(--red-soft,rgba(240,24,24,.16))" stroke="var(--red,#f01818)" stroke-width="1.6" filter="url(#pb-gr)"/>
+<rect x="63" y="76" width="6" height="6" fill="var(--red,#f01818)"/>
+<path d="M44 84 80 108 116 84V126H44Z" fill="var(--bg,#0a0a0b)" stroke="var(--ink,#eceae6)" stroke-width="1.6"/>
+<text x="80" y="156" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="middle" fill="var(--ink,#eceae6)">A SAVED EMAIL</text>
+<path d="M136 95H182" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/><path d="M175 90l7 5-7 5" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/>
+<rect x="202" y="56" width="150" height="78" fill="none" stroke="var(--ink,#eceae6)" stroke-width="1.2"/>
+<rect x="214" y="68" width="7" height="7" fill="var(--ink,#eceae6)"/><text x="230" y="75" font-size="9" letter-spacing="1.2" fill="var(--ink,#eceae6)">SENDER</text>
+<rect x="214" y="84" width="7" height="7" fill="var(--ink,#eceae6)"/><text x="230" y="91" font-size="9" letter-spacing="1.2" fill="var(--ink,#eceae6)">LINKS</text>
+<rect x="214" y="100" width="7" height="7" fill="var(--ink,#eceae6)"/><text x="230" y="107" font-size="9" letter-spacing="1.2" fill="var(--ink,#eceae6)">ATTACHMENTS</text>
+<rect x="214" y="116" width="7" height="7" fill="var(--ink,#eceae6)"/><text x="230" y="123" font-size="9" letter-spacing="1.2" fill="var(--ink,#eceae6)">WORDING</text>
+<text x="277" y="156" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="middle" fill="var(--ink,#eceae6)">THE CHECKS</text>
+<path d="M370 95H416" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/><path d="M409 90l7 5-7 5" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/>
+<rect x="436" y="56" width="104" height="78" fill="var(--red-soft,rgba(240,24,24,.16))" stroke="var(--red,#f01818)" stroke-width="1.6" filter="url(#pb-gr)"/>
+<text x="488" y="92" font-size="30" font-weight="500" text-anchor="middle" fill="var(--red,#f01818)">87</text>
+<path d="M450 108h76M450 118h52" fill="none" stroke="var(--red,#f01818)" stroke-width="2"/>
+<text x="488" y="156" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="middle" fill="var(--ink,#eceae6)">SCORE AND RED FLAGS</text>
+<path d="M562 95h30" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9" stroke-dasharray="4 4"/>
+<rect x="596" y="86" width="30" height="18" fill="none" stroke="var(--dim,#8f8c87)" stroke-width="1.2"/><rect x="600" y="90" width="10" height="10" fill="var(--dim,#8f8c87)"/>
+<circle cx="672" cy="95" r="22" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/><path d="M650 95h44M672 73c-13 9-13 35 0 44M672 73c13 9 13 35 0 44" fill="none" stroke="var(--dim,#8f8c87)" stroke-width=".9"/>
+<text x="672" y="138" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="middle" fill="var(--dim,#8f8c87)">INTERNET</text>
+<text x="706" y="156" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="end" fill="var(--dim,#8f8c87)">OFF BY DEFAULT</text>
+<text x="706" y="170" font-size="9" font-weight="400" letter-spacing="1.6" text-anchor="end" fill="var(--dim,#8f8c87)">DOMAIN NAMES ONLY</text>
+</svg>
