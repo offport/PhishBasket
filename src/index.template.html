@@ -127,21 +127,18 @@
     <p class="status" id="save-status" role="status"></p>
   </section>
 
-  <section class="frame stack before">
-    <p class="tag">Before you rely on it</p>
-    <ul class="plain">
-      <li><b>“No red flags found” does not mean safe.</b> A phishing mail sent from a hacked real account passes every technical check. If a mail asks for money, a password or a sudden favour, confirm with the sender by phone or in person.</li>
-      <li><b>A high score does not prove fraud either.</b> Badly set up newsletters trip some of the same wires. Read the reasons; they matter more than the number.</li>
-      <li><b>Do not open the attachments to “see what they are”.</b> Phish Basket reads them without opening them; you should not open them at all.</li>
-      <li><b>The wording check understands English only.</b> The sender, link and attachment checks work in any language.</li>
-      <li><b>Browser extensions can read any page.</b> For a sensitive email, use a private window with extensions switched off.</li>
-    </ul>
-    <footer><span>Phish Basket v{{VERSION}}</span><span>one file · offline unless you switch the online checks on</span></footer>
-  </section>
-
   <details class="frame about" id="about">
     <summary class="tag">About Phish Basket <span class="side">technical details</span><span class="chev"></span></summary>
     <div class="about-body">
+      <div><h3>Before you rely on it</h3>
+        <ul class="plain">
+          <li><b>“No red flags found” does not mean safe.</b> A phishing mail sent from a hacked real account passes every technical check. If a mail asks for money, a password or a sudden favour, confirm with the sender by phone or in person.</li>
+          <li><b>A high score does not prove fraud either.</b> Badly set up newsletters trip some of the same wires. Read the reasons; they matter more than the number.</li>
+          <li><b>Do not open the attachments to “see what they are”.</b> Phish Basket reads them without opening them; you should not open them at all.</li>
+          <li><b>The wording check understands English only.</b> The sender, link and attachment checks work in any language.</li>
+          <li><b>Browser extensions can read any page.</b> For a sensitive email, use a private window with extensions switched off.</li>
+        </ul>
+      </div>
       <div><h3>What it is</h3>
         <p>Phish Basket is an email triage tool that runs entirely inside one web page. It parses a saved message (<code>.eml</code>, RFC 5322 with MIME), extracts the headers, body, links and attachments, and applies a set of checks for the techniques phishing mail uses. The result is a score from 0 to 100 with every contributing reason listed. There is no account, no server and no installer.</p></div>
       <div><h3>Why it is useful</h3>
@@ -188,6 +185,8 @@
         </ul></div>
     </div>
   </details>
+
+  <footer><span>Phish Basket v{{VERSION}}</span><span>one file · offline unless you switch the online checks on</span></footer>
   <details class="frame about" id="licences">
     <summary class="tag">Licences <span class="side">MIT · Apache 2.0</span><span class="chev"></span></summary>
     <div class="about-body"><div><h3>Phish Basket</h3><pre style="white-space:pre-wrap">{{LICENSE}}</pre></div>
