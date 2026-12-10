@@ -46,7 +46,7 @@ const sample = (n) => path.join(__dirname, "samples", n);
   }
 
   // exports
-  for (const [btn, re] of [["#save-report", /PhishBasket report[\s\S]*100 out of 100[\s\S]*DMARC failed/], ["#save-iocs", /203\.0\.113\.50[\s\S]*[0-9a-f]{64}/], ["#save-json", /"verdict": "Very likely phishing"/]]) {
+  for (const [btn, re] of [["#save-report", /Phish Basket report[\s\S]*100 out of 100[\s\S]*DMARC failed/], ["#save-iocs", /203\.0\.113\.50[\s\S]*[0-9a-f]{64}/], ["#save-json", /"verdict": "Very likely phishing"/]]) {
     const [dl] = await Promise.all([page.waitForEvent("download"), page.click(btn)]);
     assert.match(fs.readFileSync(await dl.path(), "utf8"), re, btn);
   }

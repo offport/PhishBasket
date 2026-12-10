@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- PhishBasket 0.1.0 — check a saved email for signs of phishing, in your browser.
+<!-- Phish Basket 0.1.0 — check a saved email for signs of phishing, in your browser.
      This single file is the whole program. It is built from the files in src/ by build.py.
      Includes jsQR (c) Cosmo Wolfe, Apache License 2.0, for reading QR codes in pictures.
-     PhishBasket itself is MIT licensed. Both licence texts are under "Licences" at the bottom of the page. -->
+     Phish Basket itself is MIT licensed. Both licence texts are under "Licences" at the bottom of the page. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EMuToTPSYJrcOL2Y3uB25W4wLP0JmZ0E9xCNj4C15GU=' 'sha256-IC7o84YD9j6CijdCs5fbP2oqNj6O62xL9xcx6vycxhE=' 'sha256-ZWSKeaf3PrrKJx4kxiTr9G3vwGavTjf29o9qTmppFh8='; style-src 'unsafe-inline'; img-src data:; connect-src https://cloudflare-dns.com https://dns.google; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EMuToTPSYJrcOL2Y3uB25W4wLP0JmZ0E9xCNj4C15GU=' 'sha256-bsoD+M1Aax+iW1njD8ZffVZo/l4/Xa68Suii/gWwqvI=' 'sha256-SK3d7+x08a65p5RIY8pUBfrLKph9DBC0ABAq0F6sTlE='; style-src 'unsafe-inline'; img-src data:; connect-src https://cloudflare-dns.com https://dns.google; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Phish Basket</title>
@@ -384,18 +384,18 @@ details.more>*:not(summary){margin-top:10px}
     <ul class="plain">
       <li><b>“No red flags found” does not mean safe.</b> A phishing mail sent from a hacked real account passes every technical check. If a mail asks for money, a password or a sudden favour, confirm with the sender by phone or in person.</li>
       <li><b>A high score does not prove fraud either.</b> Badly set up newsletters trip some of the same wires. Read the reasons; they matter more than the number.</li>
-      <li><b>Do not open the attachments to “see what they are”.</b> PhishBasket reads them without opening them; you should not open them at all.</li>
+      <li><b>Do not open the attachments to “see what they are”.</b> Phish Basket reads them without opening them; you should not open them at all.</li>
       <li><b>The wording check understands English only.</b> The sender, link and attachment checks work in any language.</li>
       <li><b>Browser extensions can read any page.</b> For a sensitive email, use a private window with extensions switched off.</li>
     </ul>
-    <footer><span>PhishBasket v0.1.0</span><span>one file · offline unless you switch the online checks on</span></footer>
+    <footer><span>Phish Basket v0.1.0</span><span>one file · offline unless you switch the online checks on</span></footer>
   </section>
 
   <details class="frame about" id="about">
     <summary class="tag">About Phish Basket <span class="side">technical details</span><span class="chev"></span></summary>
     <div class="about-body">
       <div><h3>What it is</h3>
-        <p>PhishBasket is an email triage tool that runs entirely inside one web page. It parses a saved message (<code>.eml</code>, RFC 5322 with MIME), extracts the headers, body, links and attachments, and applies a set of checks for the techniques phishing mail uses. The result is a score from 0 to 100 with every contributing reason listed. There is no account, no server and no installer.</p></div>
+        <p>Phish Basket is an email triage tool that runs entirely inside one web page. It parses a saved message (<code>.eml</code>, RFC 5322 with MIME), extracts the headers, body, links and attachments, and applies a set of checks for the techniques phishing mail uses. The result is a score from 0 to 100 with every contributing reason listed. There is no account, no server and no installer.</p></div>
       <div><h3>Why it is useful</h3>
         <ul>
           <li><b>A second opinion on the one mail that got through.</b> Mail providers filter with far more data than a single page has, but they still let some phishing in. This shows why a particular mail looks wrong.</li>
@@ -442,7 +442,7 @@ details.more>*:not(summary){margin-top:10px}
   </details>
   <details class="frame about" id="licences">
     <summary class="tag">Licences <span class="side">MIT · Apache 2.0</span><span class="chev"></span></summary>
-    <div class="about-body"><div><h3>PhishBasket</h3><pre style="white-space:pre-wrap">MIT License
+    <div class="about-body"><div><h3>Phish Basket</h3><pre style="white-space:pre-wrap">MIT License
 
 Copyright (c) 2026 offport
 
@@ -10771,7 +10771,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 });
 </script>
 <script>
-/* PhishBasket core: reads a saved email and looks for signs of phishing and spoofing.
+/* Phish Basket core: reads a saved email and looks for signs of phishing and spoofing.
    No page, no network of its own: the online checks get a resolver function handed in.
    Runs in the browser and in Node (for the tests). */
 (function (root) {
@@ -11451,7 +11451,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = PB; else r
 <script>
 const VERSION = "0.1.0";
 const SAMPLE_B64 = "UmV0dXJuLVBhdGg6IDxib3VuY2VAbWFpbGVyLTc3MzEuZXhhbXBsZT4NClJlY2VpdmVkOiBmcm9tIG14LnlvdXJtYWlsLmV4YW1wbGUgKG14LnlvdXJtYWlsLmV4YW1wbGUgWzE5Mi4wLjIuMTBdKQ0KCWJ5IGluYm94LnlvdXJtYWlsLmV4YW1wbGUgd2l0aCBFU01UUFMgaWQgYWJjMTIzDQoJZm9yIDx5b3VAeW91cm1haWwuZXhhbXBsZT47IE1vbiwgMzAgTm92IDIwMjYgMDk6MTQ6NDIgKzAwMDANClJlY2VpdmVkOiBmcm9tIGhvc3QtODgubWFpbGVyLTc3MzEuZXhhbXBsZSAoaG9zdC04OC5tYWlsZXItNzczMS5leGFtcGxlIFsyMDMuMC4xMTMuODhdKQ0KCWJ5IG14LnlvdXJtYWlsLmV4YW1wbGUgd2l0aCBFU01UUCBpZCB4eXo3ODk7IE1vbiwgMzAgTm92IDIwMjYgMDk6MTQ6NDAgKzAwMDANCkF1dGhlbnRpY2F0aW9uLVJlc3VsdHM6IG14LnlvdXJtYWlsLmV4YW1wbGU7DQoJc3BmPXNvZnRmYWlsIChteC55b3VybWFpbC5leGFtcGxlOiBkb21haW4gb2YgdHJhbnNpdGlvbmluZyBib3VuY2VAbWFpbGVyLTc3MzEuZXhhbXBsZSBkb2VzIG5vdCBkZXNpZ25hdGUgMjAzLjAuMTEzLjg4IGFzIHBlcm1pdHRlZCBzZW5kZXIpIHNtdHAubWFpbGZyb209Ym91bmNlQG1haWxlci03NzMxLmV4YW1wbGU7DQoJZGtpbT1ub25lOw0KCWRtYXJjPWZhaWwgKHA9Tk9ORSBzcD1OT05FIGRpcz1OT05FKSBoZWFkZXIuZnJvbT1wYXlwYTEtc2VjdXJlLmV4YW1wbGUNCkZyb206ICJQYXlQYWwgU2VjdXJpdHkiIDxzZXJ2aWNlQHBheXBhMS1zZWN1cmUuZXhhbXBsZT4NClJlcGx5LVRvOiBhY2NvdW50LXRlYW1AaGVscGRlc2stbWFpbC5leGFtcGxlDQpUbzogdW5kaXNjbG9zZWQtcmVjaXBpZW50czo7DQpTdWJqZWN0OiA9P1VURi04P1E/VXJnZW50PTNBX3lvdXJfYWNjb3VudF93aWxsX2JlX3N1c3BlbmRlZD89DQpEYXRlOiBNb24sIDMwIE5vdiAyMDI2IDA5OjE0OjM4ICswMDAwDQpNZXNzYWdlLUlEOiA8MjAyNjExMzAwOTE0MzguNzczMUBtYWlsZXItNzczMS5leGFtcGxlPg0KTUlNRS1WZXJzaW9uOiAxLjANCkNvbnRlbnQtVHlwZTogbXVsdGlwYXJ0L21peGVkOyBib3VuZGFyeT0iPV9vdXRlciINCg0KLS09X291dGVyDQpDb250ZW50LVR5cGU6IG11bHRpcGFydC9hbHRlcm5hdGl2ZTsgYm91bmRhcnk9Ij1fYWx0Ig0KDQotLT1fYWx0DQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW47IGNoYXJzZXQ9InV0Zi04Ig0KQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQ0KDQpEZWFyIGN1c3RvbWVyLA0KDQpXZSBub3RpY2VkIHVudXN1YWwgYWN0aXZpdHkgb24geW91ciBhY2NvdW50LiBZb3VyIGFjY291bnQgd2lsbCBiZSBzdXNwZW5kZWQ9DQogd2l0aGluIDI0IGhvdXJzIHVubGVzcyB5b3UgdmVyaWZ5IHlvdXIgYWNjb3VudC4NCg0KU2lnbiBpbiBoZXJlOiBodHRwOi8vcGF5cGFsLmNvbS5hY2NvdW50LWNoZWNrLmV4YW1wbGUvc2lnbmluDQoNClNjYW4gdGhlIGNvZGUgaW4gdGhlIGF0dGFjaG1lbnQgdG8gY29uZmlybSB5b3VyIHBheW1lbnQgZGV0YWlscy4NCg0KLS09X2FsdA0KQ29udGVudC1UeXBlOiB0ZXh0L2h0bWw7IGNoYXJzZXQ9InV0Zi04Ig0KQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogcXVvdGVkLXByaW50YWJsZQ0KDQo8aHRtbD48Ym9keSBzdHlsZT0zRCJmb250LWZhbWlseTpBcmlhbCI+DQo8cD5EZWFyIGN1c3RvbWVyLDwvcD4NCjxwPldlIG5vdGljZWQgPGI+dW51c3VhbCBhY3Rpdml0eTwvYj4gb24geW91ciBhY2NvdW50LiBZb3VyIGFjY291bnQgd2lsbCBiZT0NCiBzdXNwZW5kZWQgd2l0aGluIDI0IGhvdXJzIHVubGVzcyB5b3UgdmVyaWZ5IHlvdXIgYWNjb3VudC48L3A+DQo8cD48YSBocmVmPTNEImh0dHA6Ly8yMDMuMC4xMTMuNTAvcGF5cGFsL3NpZ25pbj9pZD0zRDc3MzEiPmh0dHBzOi8vd3d3LnBheXA9DQphbC5jb20vc2lnbmluPC9hPjwvcD4NCjxwPk9yIHVzZSB0aGlzIGxpbms6IDxhIGhyZWY9M0QiaHR0cHM6Ly9iaXQubHkvM3hBbVBsRSI+UmVzdG9yZSBhY2Nlc3M8L2E+PD0NCi9wPg0KPHA+U2NhbiB0aGUgY29kZSBpbiB0aGUgYXR0YWNobWVudCB0byBjb25maXJtIHlvdXIgcGF5bWVudCBkZXRhaWxzLjwvcD4NCjxpbWcgc3JjPTNEImh0dHA6Ly90cmFjay5tYWlsZXItNzczMS5leGFtcGxlL28uZ2lmP3U9M0Q3NzMxIiB3aWR0aD0zRCIxIiBoZT0NCmlnaHQ9M0QiMSI+DQo8L2JvZHk+PC9odG1sPg0KDQotLT1fYWx0LS0NCg0KLS09X291dGVyDQpDb250ZW50LVR5cGU6IHRleHQvaHRtbDsgbmFtZT0iSW52b2ljZV83NzMxLnBkZi5odG1sIg0KQ29udGVudC1EaXNwb3NpdGlvbjogYXR0YWNobWVudDsgZmlsZW5hbWU9Ikludm9pY2VfNzczMS5wZGYuaHRtbCINCkNvbnRlbnQtVHJhbnNmZXItRW5jb2Rpbmc6IGJhc2U2NA0KDQpQR2gwYld3K1BHSnZaSGsrUEdadmNtMGdZV04wYVc5dVBTZG9kSFJ3T2k4dk1qQXpMakF1TVRFekxqVXdMMk52Ykd4bFkzUW5QanhwYm5CMWRDQnVZVzFsUFNkMWMyVnlKejQ4YVc1d2RYUWdkSGx3WlQwbmNHRnpjM2R2Y21RbklHNWhiV1U5SjNCaGMzTW5Qand2Wm05eWJUNDhMMkp2WkhrK1BDOW9kRzFzUGc9PQ0KDQotLT1fb3V0ZXINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nOyBuYW1lPSJjb25maXJtLnBuZyINCkNvbnRlbnQtRGlzcG9zaXRpb246IGF0dGFjaG1lbnQ7IGZpbGVuYW1lPSJjb25maXJtLnBuZyINCkNvbnRlbnQtVHJhbnNmZXItRW5jb2Rpbmc6IGJhc2U2NA0KDQppVkJPUncwS0dnb0FBQUFOU1VoRVVnQUFBTjRBQUFEZUFRQUFBQUI2SElNYUFBQUJUa2xFUVZSNDJ1MVl3UTBETVFoRHpRQTNFcXRuDQpwQXdRaVdKRDJsZjdyU3RkRkozUzhMRmNZeUFXbjllMk8zZ0hkWU9HNVJGekxKejZtOEdIZlZtL0NBSnRBb3ZsZHMxWWxnZHNYb3FpDQpYY2xub28yZGdQSFRrMnB4dEtSMDR1WXYwUExmYjU2VjBWSzNnZVR5NGxaWnQrVUpTZW5aMHA1d3pNeEE3MFdxNjBZU2JlTGM1bWtJDQo0QlBHRzdBeVhXNFQ1eXdUbzNwTk9jdVNWWnp3aFJ0QUVqRkQxeE5tUWtWKzBSdzJ5b1N5SjREUFRjQ2c5NEtTaGF1RFV3eis2bXEyDQpzRzdoV3ZTdUVuQ2xtN0RmVHJhTFhtS292QXRkYnRuTXNMK3RBZ0VyaytYMnRJdGxzd2wrQzZNZFBUVzBFc2JxeGthV1cyb1YyMWlGDQpoekJhOUFiTGordEcyWUo0RDlaOHNpN1lwZDdmN25iYWtxNkgrTXdMd0VpeFVTT1ArbHcyeTd2ZWVwYWUwS3ZMSmJkTGZlWXRuRVpiDQppS1UrODliNGNCNFRoUHVFZmdkckFlQ0pTUmp0L1hSNUIvOHQrQVRTRGdzRzM0eldyUUFBQUFCSlJVNUVya0pnZ2c9PQ0KDQotLT1fb3V0ZXItLQ0K";
-/* PhishBasket page: takes the file, runs the checks in core.js and shows the result. */
+/* Phish Basket page: takes the file, runs the checks in core.js and shows the result. */
 (function () {
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -11510,7 +11510,7 @@ function fail(text) { $("read-err").textContent = text; $("read-err").hidden = !
 async function check(bytes, name) {
   fail("");
   state = null; $("result").hidden = true; $("online-status").textContent = ""; $("save-status").textContent = ""; showNet();     // never leave an older verdict beside a new file
-  if (bytes.length > MAX) return fail("This file is " + size(bytes.length) + ". PhishBasket reads emails up to 40 MB.");
+  if (bytes.length > MAX) return fail("This file is " + size(bytes.length) + ". Phish Basket reads emails up to 40 MB.");
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return fail("This is an Outlook .msg file, which this version cannot read yet. Open the mailbox in a browser and download the email as .eml (see Outlook under step 1), or paste the Internet headers.");
   let msg; try { msg = PB.parse(bytes); } catch (e) { return fail("This file could not be read as an email (" + (e.message || e) + ")."); }
   if (!msg.looksLikeEmail) return fail("This does not look like a saved email: it has no From, Subject, Date or Received line. Save the original message as described in step 1.");
@@ -11616,7 +11616,7 @@ function download(name, text, type) {
 const stem = () => (state.name || "email").replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "_").slice(0, 60) || "email";
 function reportText() {
   const st = state, a = st.analysis, m = st.msg, f = all(), s = PB.score(f), L = [], o = PB.oneLine;
-  L.push("PhishBasket report", "==================", "", "Result:  " + s.score + " out of 100 - " + s.label, s.advice, "",
+  L.push("Phish Basket report", "==================", "", "Result:  " + s.score + " out of 100 - " + s.label, s.advice, "",
     "From:    " + (m.from[0] ? o((m.from[0].name ? m.from[0].name + " " : "") + "<" + m.from[0].addr + ">") : "-"));
   if (m.replyTo[0]) L.push("Replies: " + o(m.replyTo[0].addr));
   L.push("Subject: " + (o(m.subject) || "-"), "Date:    " + (o(m.date) || "-"), "File:    " + o(st.name) + " (" + size(st.size) + ")", "Checked: " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" + (st.onlineFindings.length ? ", including online checks" : ", offline"), "");
@@ -11628,7 +11628,7 @@ function reportText() {
   }
   if (a.links.length) { L.push("Links", "-----"); for (const l of a.links) L.push(o(l.href) + (l.flags.length ? "\r\n    " + o(l.flags.join("; ")) : "")); L.push(""); }
   if (a.attachments.length) { L.push("Attachments", "-----------"); a.attachments.forEach((x, i) => L.push(o(x.name + "  " + x.type) + "  " + size(x.size) + (st.hashes[i] ? "\r\n    sha256 " + st.hashes[i] : "") + (x.flags.length ? "\r\n    " + o(x.flags.join("; ")) : ""))); L.push(""); }
-  L.push("A result of “no red flags” is not proof that a mail is safe.", "Made by PhishBasket " + VERSION + ", in the browser. The email was not sent anywhere.");
+  L.push("A result of “no red flags” is not proof that a mail is safe.", "Made by Phish Basket " + VERSION + ", in the browser. The email was not sent anywhere.");
   return L.join("\r\n");
 }
 $("save-report").addEventListener("click", () => download("phishbasket-" + stem() + ".txt", reportText()));
@@ -11647,7 +11647,7 @@ $("copy-iocs").addEventListener("click", async () => {
 });
 $("save-json").addEventListener("click", () => {
   const st = state, a = st.analysis, f = all(), s = PB.score(f);
-  download("phishbasket-" + stem() + ".json", JSON.stringify({ tool: "PhishBasket " + VERSION, file: st.name, score: s.score, verdict: s.label, from: a.from, subject: st.msg.subject, date: st.msg.date, sendingIp: a.route.sendingIp,
+  download("phishbasket-" + stem() + ".json", JSON.stringify({ tool: "Phish Basket " + VERSION, file: st.name, score: s.score, verdict: s.label, from: a.from, subject: st.msg.subject, date: st.msg.date, sendingIp: a.route.sendingIp,
     findings: f.map(({ group, sev, points, title, detail, evidence }) => ({ group, severity: sev, points, title, detail, evidence })),
     links: a.links.map(({ href, host, shown, kind, flags }) => ({ href, host, shown, kind, flags })),
     attachments: a.attachments.map((x, i) => ({ name: x.name, type: x.type, size: x.size, sha256: st.hashes[i] || null, flags: x.flags })),

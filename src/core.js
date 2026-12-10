@@ -1,4 +1,4 @@
-/* PhishBasket core: reads a saved email and looks for signs of phishing and spoofing.
+/* Phish Basket core: reads a saved email and looks for signs of phishing and spoofing.
    No page, no network of its own: the online checks get a resolver function handed in.
    Runs in the browser and in Node (for the tests). */
 (function (root) {

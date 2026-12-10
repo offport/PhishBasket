@@ -1,4 +1,4 @@
-/* PhishBasket page: takes the file, runs the checks in core.js and shows the result. */
+/* Phish Basket page: takes the file, runs the checks in core.js and shows the result. */
 (function () {
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -57,7 +57,7 @@ function fail(text) { $("read-err").textContent = text; $("read-err").hidden = !
 async function check(bytes, name) {
   fail("");
   state = null; $("result").hidden = true; $("online-status").textContent = ""; $("save-status").textContent = ""; showNet();     // never leave an older verdict beside a new file
-  if (bytes.length > MAX) return fail("This file is " + size(bytes.length) + ". PhishBasket reads emails up to 40 MB.");
+  if (bytes.length > MAX) return fail("This file is " + size(bytes.length) + ". Phish Basket reads emails up to 40 MB.");
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return fail("This is an Outlook .msg file, which this version cannot read yet. Open the mailbox in a browser and download the email as .eml (see Outlook under step 1), or paste the Internet headers.");
   let msg; try { msg = PB.parse(bytes); } catch (e) { return fail("This file could not be read as an email (" + (e.message || e) + ")."); }
   if (!msg.looksLikeEmail) return fail("This does not look like a saved email: it has no From, Subject, Date or Received line. Save the original message as described in step 1.");
@@ -163,7 +163,7 @@ function download(name, text, type) {
 const stem = () => (state.name || "email").replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "_").slice(0, 60) || "email";
 function reportText() {
   const st = state, a = st.analysis, m = st.msg, f = all(), s = PB.score(f), L = [], o = PB.oneLine;
-  L.push("PhishBasket report", "==================", "", "Result:  " + s.score + " out of 100 - " + s.label, s.advice, "",
+  L.push("Phish Basket report", "==================", "", "Result:  " + s.score + " out of 100 - " + s.label, s.advice, "",
     "From:    " + (m.from[0] ? o((m.from[0].name ? m.from[0].name + " " : "") + "<" + m.from[0].addr + ">") : "-"));
   if (m.replyTo[0]) L.push("Replies: " + o(m.replyTo[0].addr));
   L.push("Subject: " + (o(m.subject) || "-"), "Date:    " + (o(m.date) || "-"), "File:    " + o(st.name) + " (" + size(st.size) + ")", "Checked: " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" + (st.onlineFindings.length ? ", including online checks" : ", offline"), "");
@@ -175,7 +175,7 @@ function reportText() {
   }
   if (a.links.length) { L.push("Links", "-----"); for (const l of a.links) L.push(o(l.href) + (l.flags.length ? "\r\n    " + o(l.flags.join("; ")) : "")); L.push(""); }
   if (a.attachments.length) { L.push("Attachments", "-----------"); a.attachments.forEach((x, i) => L.push(o(x.name + "  " + x.type) + "  " + size(x.size) + (st.hashes[i] ? "\r\n    sha256 " + st.hashes[i] : "") + (x.flags.length ? "\r\n    " + o(x.flags.join("; ")) : ""))); L.push(""); }
-  L.push("A result of “no red flags” is not proof that a mail is safe.", "Made by PhishBasket " + VERSION + ", in the browser. The email was not sent anywhere.");
+  L.push("A result of “no red flags” is not proof that a mail is safe.", "Made by Phish Basket " + VERSION + ", in the browser. The email was not sent anywhere.");
   return L.join("\r\n");
 }
 $("save-report").addEventListener("click", () => download("phishbasket-" + stem() + ".txt", reportText()));
@@ -194,7 +194,7 @@ $("copy-iocs").addEventListener("click", async () => {
 });
 $("save-json").addEventListener("click", () => {
   const st = state, a = st.analysis, f = all(), s = PB.score(f);
-  download("phishbasket-" + stem() + ".json", JSON.stringify({ tool: "PhishBasket " + VERSION, file: st.name, score: s.score, verdict: s.label, from: a.from, subject: st.msg.subject, date: st.msg.date, sendingIp: a.route.sendingIp,
+  download("phishbasket-" + stem() + ".json", JSON.stringify({ tool: "Phish Basket " + VERSION, file: st.name, score: s.score, verdict: s.label, from: a.from, subject: st.msg.subject, date: st.msg.date, sendingIp: a.route.sendingIp,
     findings: f.map(({ group, sev, points, title, detail, evidence }) => ({ group, severity: sev, points, title, detail, evidence })),
     links: a.links.map(({ href, host, shown, kind, flags }) => ({ href, host, shown, kind, flags })),
     attachments: a.attachments.map((x, i) => ({ name: x.name, type: x.type, size: x.size, sha256: st.hashes[i] || null, flags: x.flags })),
