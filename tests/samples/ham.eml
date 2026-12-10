@@ -1,10 +1,10 @@
 Return-Path: <dana@riverside-club.example>
-Received: from out.riverside-club.example (out.riverside-club.example [198.51.100.7])
-	by mx.yourmail.example with ESMTPS id ham001; Fri, 27 Nov 2026 16:02:14 +0000
 Authentication-Results: mx.yourmail.example;
 	spf=pass (mx.yourmail.example: domain of dana@riverside-club.example designates 198.51.100.7 as permitted sender) smtp.mailfrom=dana@riverside-club.example;
 	dkim=pass header.i=@riverside-club.example header.s=sel1;
 	dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=riverside-club.example
+Received: from out.riverside-club.example (out.riverside-club.example [198.51.100.7])
+	by mx.yourmail.example with ESMTPS id ham001; Fri, 27 Nov 2026 16:02:14 +0000
 DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed;
  d=riverside-club.example; i=@riverside-club.example; q=dns/txt;
  s=sel1; t=1796555249; h=from : to : subject : date : message-id;

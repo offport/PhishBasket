@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- PhishBasket {{VERSION}} — check a saved email for signs of phishing, in your browser.
      This single file is the whole program. It is built from the files in src/ by build.py.
-     Includes jsQR (c) Cosmo Wolfe, Apache License 2.0, for reading QR codes in pictures. -->
+     Includes jsQR (c) Cosmo Wolfe, Apache License 2.0, for reading QR codes in pictures.
+     PhishBasket itself is MIT licensed. Both licence texts are under "Licences" at the bottom of the page. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -117,10 +118,13 @@
     <div class="rowx" id="save-row">
       <button class="btn" id="save-report" type="button">Save the report</button>
       <button class="btn" id="save-iocs" type="button">Save links and addresses for IOCLens</button>
+      <button class="btn" id="copy-iocs" type="button">Copy all indicators</button>
+      <button class="btn" id="save-iocs-csv" type="button">Save indicators as CSV</button>
       <button class="btn" id="save-json" type="button">Save as JSON</button>
       <button class="btn" id="print" type="button">Print</button>
       <button class="btn" id="again" type="button">Check another email</button>
     </div>
+    <p class="status" id="save-status" role="status"></p>
   </section>
 
   <section class="frame stack before">
@@ -163,12 +167,13 @@
       <div><h3>How it works</h3>
         <ul>
           <li><b>Parsing.</b> Headers are unfolded and RFC 2047 encoded words decoded. Multipart bodies are walked recursively; base64 and quoted-printable parts are decoded and text is converted from its declared character set.</li>
-          <li><b>Authentication, offline.</b> SPF, DKIM and DMARC cannot be evaluated without DNS. Offline, the page reads the <code>Authentication-Results</code> header that the receiving server stamped on arrival (and <code>Received-SPF</code>). Only the topmost one is trusted, because lower copies can be forged by the sender.</li>
+          <li><b>Authentication, offline.</b> SPF, DKIM and DMARC cannot be evaluated without DNS. Offline, the page reads the <code>Authentication-Results</code> header that the receiving server stamped on arrival (and <code>Received-SPF</code>). The sender can write these headers too, so only the newest one is read, and a “passed” is believed only if it sits above the line where your provider recorded the sender's address, or comes from a large provider that always adds its own. Otherwise it is shown as unverified.</li>
           <li><b>Sender.</b> Display name against address, known brand names against the sending domain, look-alike domains (character swaps, added words, one edit away, punycode), Reply-To and Return-Path against From, fake reply subjects.</li>
           <li><b>Links.</b> Each <code>href</code> is compared with the text shown for it, after unwrapping the usual safe-link rewriters. Flags: bare IP hosts, <code>user@host</code> tricks, punycode, shorteners, throwaway endings, a brand in front of another domain, embedded redirects, forms and script links.</li>
           <li><b>Attachments.</b> File endings, double endings, right-to-left override characters, and the first bytes of the file: a Windows program under another name, a password-locked ZIP, old Office formats. Pictures are scanned for QR codes with the built-in jsQR library, and a decoded address goes through the link checks.</li>
-          <li><b>Online checks, optional.</b> With the switch on, the page asks a DNS-over-HTTPS service (Cloudflare or Google) for the sender's SPF, DKIM and DMARC records. It then evaluates SPF for the sending server's address (RFC 7208: ip4, ip6, a, mx, include, exists, redirect, ten-lookup limit) and verifies each DKIM signature with the browser's Web Crypto (RFC 6376: simple and relaxed canonicalisation, RSA-SHA256, RSA-SHA1, Ed25519 where the browser has it). Only domain names are sent. The names asked are listed on the page.</li>
-          <li><b>Network policy.</b> The page's Content Security Policy is <code>default-src 'none'</code> with <code>connect-src</code> limited to those two DNS services. The browser blocks every other request the page could make, and scripts are allowed by hash only. With the switch off the page makes no request at all.</li>
+          <li><b>Online checks, optional.</b> With the switch on, the page asks a DNS-over-HTTPS service (Cloudflare or Google) for the sender's SPF, DKIM and DMARC records. It then evaluates SPF for the sending server's address (RFC 7208: ip4, ip6, a, mx, include, exists, redirect, ten-lookup limit) and verifies each DKIM signature with the browser's Web Crypto (RFC 6376: simple and relaxed canonicalisation, RSA-SHA256, RSA-SHA1, Ed25519 where the browser has it). Only domain names are sent, and the DNS service sees your IP address. Some of those names are chosen by whoever wrote the mail (return path, signature selector, SPF includes), so their own DNS server can learn that the mail was checked. The names asked are listed on the page.</li>
+          <li><b>Network policy.</b> The page's Content Security Policy is <code>default-src 'none'</code> with <code>connect-src</code> limited to those two DNS services. The browser blocks the page from connecting anywhere else, and scripts are allowed by hash only. With the switch off the checks make no request at all. A copy opened from a website is first downloaded from that web server; for a sensitive mail, download the file and open it from your own computer.</li>
+          <li><b>Message text.</b> The HTML version is judged and shown, as mail apps show it; a differing plain-text version is checked and shown as well.</li>
           <li><b>Score.</b> Each finding carries points. One topic counts once (for example SPF, whether read from the header or re-checked online), and the link, attachment and wording groups are capped so that one noisy area cannot fill the scale alone. 15, 40 and 70 are the steps between the four verdicts.</li>
         </ul></div>
       <div><h3>Limits</h3>
@@ -182,6 +187,11 @@
           <li>This is version 0.1 with automated tests but no independent security review.</li>
         </ul></div>
     </div>
+  </details>
+  <details class="frame about" id="licences">
+    <summary class="tag">Licences <span class="side">MIT · Apache 2.0</span><span class="chev"></span></summary>
+    <div class="about-body"><div><h3>PhishBasket</h3><pre style="white-space:pre-wrap">{{LICENSE}}</pre></div>
+      <div><h3>jsQR, (c) Cosmo Wolfe</h3><pre style="white-space:pre-wrap">{{JSQR_LICENSE}}</pre></div></div>
   </details>
 </main>
 <script>

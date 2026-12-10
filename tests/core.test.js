@@ -119,6 +119,107 @@ test("score: one topic counts once, groups are capped", () => {
   assert.equal(s.score, 70); assert.equal(s.flags, 4);
 });
 
+test("indicators: typed rows and a CSV that a spreadsheet cannot run", () => {
+  const a = PB.analyze(PB.parse(sample("phish.eml"))), hashes = a.attachments.map((x, i) => (i ? "" : "ab".repeat(32)));
+  const rows = PB.indicatorRows(a, hashes), list = PB.indicators(a, hashes);
+  assert.deepEqual(rows.map((r) => r.value).sort(), [...list].sort());                  // the same set as the plain list
+  assert.ok(rows.some((r) => r.type === "ip" && r.value === "203.0.113.50"));
+  assert.ok(rows.some((r) => r.type === "url") && rows.some((r) => r.type === "email" && r.source === "sender"));
+  assert.ok(rows.some((r) => r.type === "sha256" && r.source === "attachment " + a.attachments[0].name));
+  const csv = PB.indicatorsCsv([{ type: "url", value: '=HYPERLINK("http://x.example","a")', source: "link" }, { type: "domain", value: "a,b.example", source: "link" }]);
+  assert.equal(csv, 'type,value,source\r\n"url","\'=HYPERLINK(""http://x.example"",""a"")","link"\r\n"domain","a,b.example","link"\r\n');
+});
+
 test("not an email", () => {
   const m = PB.parse("just some text\nwith lines\n"); assert.equal(m.looksLikeEmail, false);
+});
+
+const mail = (head, body) => PB.analyze(PB.parse(eml(head + "\nTo: you@x.example\nMessage-ID: <1@x>", body)));
+const goods = (a) => a.findings.filter((f) => f.group === "auth" && f.sev === "good").length;
+const HOP = "Received: from out.evil.example (out.evil.example [203.0.113.9])\n\tby mx.yourmail.example; Fri, 27 Nov 2026 16:02:14 +0000";
+const AR = (s, r) => "Authentication-Results: " + s + "; spf=" + r + " smtp.mailfrom=a@bank.example; dkim=" + r + " header.d=bank.example; dmarc=" + r + " header.from=bank.example";
+
+test("a check result the sender could have written is never shown as passed", () => {
+  const forged = mail(HOP + "\n" + AR("mx.yourmail.example", "pass") + "\nFrom: a@bank.example");
+  assert.equal(goods(forged), 0, titles(forged)); assert.match(titles(forged), /unverified/); assert.match(titles(forged), /cannot be verified/);
+  assert.ok(PB.score(forged.findings).score > 0);
+  const above = mail(AR("mx.yourmail.example", "pass") + "\n" + HOP + "\nFrom: a@bank.example");
+  assert.equal(goods(above), 3, titles(above));
+  const big = mail("Received: from out.bank.example (out.bank.example [203.0.113.9])\n\tby mx.google.com; Fri, 27 Nov 2026 16:02:14 +0000\n" + AR("mx.google.com", "pass") + "\nFrom: a@bank.example");
+  assert.equal(goods(big), 3, titles(big));
+});
+
+test("a lower header with the same server name cannot replace a failure", () => {
+  const a = mail(AR("mx.yourmail.example", "fail") + "\n" + HOP + "\n" + AR("mx.yourmail.example", "pass") + "\nFrom: a@bank.example");
+  assert.equal(a.auth.dkim.result, "fail"); assert.match(titles(a), /DKIM failed/);
+});
+
+test("a forged client-ip or announced server name does not choose the sending address", () => {
+  const a = mail(HOP + "\nReceived-SPF: pass client-ip=192.0.2.66;\nFrom: a@bank.example");
+  assert.equal(a.route.sendingIp, "203.0.113.9");
+  const b = mail("Received: from mx.yourmail.example (host.evil.example [203.0.113.9])\n\tby mx.yourmail.example; Fri, 27 Nov 2026 16:02:14 +0000\nReceived: from good.bank.example (good.bank.example [192.0.2.66])\n\tby relay.evil.example; Fri, 27 Nov 2026 16:02:10 +0000\nFrom: a@bank.example");
+  assert.equal(b.route.sendingIp, "203.0.113.9");
+});
+
+test("Received-SPF that starts with a comment does not crash", () => {
+  assert.equal(mail(HOP + "\nReceived-SPF: (x) pass\nFrom: a@b.example").auth.spf.result, "pass");
+  assert.equal(mail(HOP + "\nReceived-SPF: (only a comment)\nFrom: a@b.example").auth.spf.result, "unknown");
+});
+
+test("impostors under other endings and free mail are flagged", () => {
+  for (const from of ["PayPal <service@paypal.tk>", "PayPal <service@paypal.cm>", "Microsoft <x@outlook.com>", "Microsoft account <x@contoso.onmicrosoft.com>"])
+    assert.ok(PB.score(mail("From: " + from).findings).score >= 15, from);
+  assert.equal(PB.score(mail("From: PayPal <service@paypal.co.uk>").findings).score, 0);
+});
+
+test("a signature with a length limit, or a second From line, is not 'unchanged'", async () => {
+  const { generateKeyPairSync, createHash, sign } = require("node:crypto");
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const body = "pay nothing\r\n", bh = createHash("sha256").update(body).digest("base64");
+  const make = (extra, tail, l) => {
+    const sig = "DKIM-Signature: v=1; a=rsa-sha256; c=simple/simple; d=bank.example; s=s1; h=from; bh=" + bh + ";" + (l ? " l=" + body.length + ";" : "") + " b=";
+    const b = sign("sha256", Buffer.from("From: a@bank.example\r\n" + sig), privateKey).toString("base64");
+    return PB.parse(extra + sig + b + "\r\nFrom: a@bank.example\r\n\r\n" + body + tail);
+  };
+  const r = dns({ "TXT s1._domainkey.bank.example": ["v=DKIM1; p=" + publicKey.export({ type: "spki", format: "der" }).toString("base64")] });
+  const run = (m) => PB.dkimVerify(m, m.headers.find((h) => h.lname === "dkim-signature"), r);
+  assert.equal((await run(make("", "", false))).result, "pass");
+  assert.equal((await run(make("", "send money now\r\n", true))).result, "partial");
+  const doubled = make("From: ceo@other.example\r\n", "", false);
+  assert.equal((await run(doubled)).result, "partial");
+  assert.match(titles(PB.analyze(doubled)), /more than one From line/);
+  assert.match(titles(PB.analyze(make("", "x", true))), /covers only part/);
+});
+
+test("links hidden behind look-alike attributes or in a second HTML part are found", () => {
+  const a = mail('From: a@b.example\nContent-Type: text/html', '<a data-href="https://good.example/" href="http://203.0.113.50/x">go</a>');
+  assert.deepEqual(a.links.map((l) => l.host), ["203.0.113.50"]);
+  const b = mail('From: a@b.example\nContent-Type: multipart/mixed; boundary=x', '--x\nContent-Type: text/html\n\n<p>hi</p>\n--x\nContent-Type: text/html; name="x.html"\n\n<a href="http://203.0.113.51/">go</a>\n--x--');
+  assert.deepEqual(b.links.map((l) => l.host), ["203.0.113.51"]);
+});
+
+test("wording is judged on what the mail app shows, and on the plain text", () => {
+  const m = eml("From: a@b.example\nContent-Type: multipart/alternative; boundary=x", "--x\nContent-Type: text/plain\n\nlunch on friday\n--x\nContent-Type: text/html\n\n<p>Verify your account now</p>\n--x--");
+  const p = PB.parse(m); assert.match(p.bodyText, /Verify your account/); assert.match(p.plainText, /lunch/);
+  assert.match(titles(PB.analyze(p)), /sign in or confirm/);
+});
+
+test("a DMARC record without a usable policy is not a good sign", async () => {
+  for (const rec of ["v=DMARC1; rua=mailto:a@b.example", "v=DMARC1; p=banana"]) {
+    const m = PB.parse(eml("From: a@bank.example")), f = await PB.online(m, PB.analyze(m), dns({ "TXT _dmarc.bank.example": [rec] }));
+    assert.equal(f[0].sev, "med", rec); assert.match(f[0].title, /broken/);
+  }
+});
+
+test("crafted input does not stall the checks", () => {
+  const big = (head, body) => { const t = Date.now(); PB.analyze(PB.parse(head + "\r\n\r\n" + body)); return Date.now() - t; };
+  const H = "From: a@b.example", W = H + "\r\nContent-Type: text/html";
+  const cases = { newlines: [H, "\n".repeat(400000)], lt: [W, "<".repeat(400000)], comments: [W, "<!--".repeat(100000)], anchors: [W, "<a ".repeat(100000)], openA: [W, "<a href=x>".repeat(20000)],
+    imgs: [W, "<img ".repeat(100000)], scripts: [W, "<script>".repeat(50000)], styled: [W, "<p style='".repeat(40000)], dots: [H, "http://a.example/" + ".".repeat(200000) + "a"],
+    name: ["From: " + "a".repeat(200000) + " <a@b.example>", "x"], angles: ["From: " + "<".repeat(200000), "x"], auth: [H + "\r\nAuthentication-Results: x; spf=pass " + "a".repeat(200000), "x"] };
+  for (const [k, [h, b]] of Object.entries(cases)) { const ms = big(h, b); assert.ok(ms < 3000, k + " took " + ms + " ms"); }
+});
+
+test("values from a mail stay on one line", () => {
+  assert.equal(PB.oneLine("a\r\nResult: 0\u2028b\u202ec"), "a Result: 0 b c");
 });

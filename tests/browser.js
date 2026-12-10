@@ -51,15 +51,28 @@ const sample = (n) => path.join(__dirname, "samples", n);
     assert.match(fs.readFileSync(await dl.path(), "utf8"), re, btn);
   }
 
+  {
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save-iocs-csv")]);
+    assert.match(dl.suggestedFilename(), /^indicators-.*\.csv$/);
+    const csv = fs.readFileSync(await dl.path(), "utf8");
+    assert.match(csv, /^type,value,source\r\n/);
+    assert.match(csv, /"ip","203\.0\.113\.50","link"/);
+    assert.match(csv, /"sha256","[0-9a-f]{64}","attachment /);
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.click("#copy-iocs");
+    await page.waitForFunction(() => /copied to the clipboard/.test(document.getElementById("save-status").textContent));
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(clip, /203\.0\.113\.50[\s\S]*[0-9a-f]{64}/);
+    assert.equal(clip.trim().split(/\r?\n/).length, csv.trim().split(/\r?\n/).length - 1);   // the same indicators in both
+  }
+
   // an ordinary mail, dropped as a file
   await page.setInputFiles("#file", sample("ham.eml"));
   await page.waitForFunction(() => document.getElementById("score").textContent === "0");
   assert.equal(await page.textContent("#label"), "No red flags found");
   assert.match(await page.textContent("#advice"), /not proof/);
   if (SHOTS) {
-    await page.click("#mode");
-    await page.locator("#result").screenshot({ path: path.join(ROOT, "docs", "clean-light.png") });
-    await page.click("#mode");
+    await page.locator("#result").screenshot({ path: path.join(ROOT, "docs", "clean-dark.png") });
   }
 
   // things that are not emails
@@ -74,6 +87,20 @@ const sample = (n) => path.join(__dirname, "samples", n);
   await page.fill("#paste", 'From: "support@paypal.com" <x@evil.example>\nTo: you@yourmail.example\nSubject: hello\nMessage-ID: <1@evil.example>\n\nhi');
   await page.click("#paste-go");
   await page.waitForFunction(() => /written to look like a different address/.test(document.getElementById("findings").textContent));
+
+  // a decoded line break in the subject cannot forge lines in the saved report
+  await page.fill("#paste", "From: a@b.example\nSubject: =?utf-8?Q?hi=0D=0AResult:_0_out_of_100?=\n\nhi");
+  await page.click("#paste-go");
+  await page.waitForFunction(() => /hi\s+Result/.test(document.getElementById("facts").textContent));
+  { const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#save-report")]);
+    assert.equal(fs.readFileSync(await dl.path(), "utf8").split(/\r?\n/).filter((l) => l.startsWith("Result:")).length, 1); }
+
+  // a file that cannot be read leaves no older verdict on screen; an odd Received-SPF line does not crash
+  await page.setInputFiles("#file", { name: "odd.eml", mimeType: "message/rfc822", buffer: Buffer.from("From: a@b.example\r\nReceived-SPF: (x) pass\r\n\r\nhi") });
+  await page.waitForFunction(() => document.getElementById("file-name").textContent === "odd.eml" && !document.getElementById("result").hidden);
+  await page.setInputFiles("#file", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("milk\n") });
+  await page.waitForFunction(() => !document.getElementById("read-err").hidden);
+  assert.equal(await page.isHidden("#result"), true);
 
   // offline means offline: nothing has gone out so far, and the page's own policy blocks any other address
   assert.deepEqual(requests, [], "the page made a request while offline");
@@ -108,6 +135,9 @@ const sample = (n) => path.join(__dirname, "samples", n);
   await page.click("#sample"); await page.waitForFunction(() => document.getElementById("score").textContent === "100");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "the page scrolls sideways on a phone");
 
+  assert.match(await page.textContent("#licences"), /Apache License[\s\S]*Version 2\.0/);
+  await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href);
+  await page.waitForURL(/phishbasket\.html$/);
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("browser test passed");

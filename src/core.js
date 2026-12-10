@@ -28,12 +28,40 @@ const entities = (s) => s.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (m, e) => {
   if (e[0] === "#") { const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch (x) { return ""; } }
   return Object.prototype.hasOwnProperty.call(ENT, e) ? ENT[e] : m;
 });
-function htmlToText(html) {
-  return entities(String(html || "")
-    .replace(/<(script|style|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6]|table|blockquote)\s*>/gi, "\n").replace(/<[^>]*>/g, " "))
-    .replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+// One pass over the HTML, the way a browser reads tags. No backtracking, so crafted input cannot stall the page.
+function tokens(html) {
+  const s = String(html || ""), low = s.toLowerCase(), out = [], ws = /\s|\//, attr = /([^\s\/>"'=<][^\s\/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/y;
+  let i = 0;
+  while ((i = s.indexOf("<", i)) >= 0) {
+    if (s.startsWith("<!--", i)) { const e = s.indexOf("-->", i + 4), end = e < 0 ? s.length : e + 3; out.push({ name: "!", start: i, end }); i = end; continue; }
+    const m = /^<(\/?)([a-zA-Z][\w:-]*)/.exec(s.slice(i, i + 80));
+    if (!m) { if (s[i + 1] === "!" || s[i + 1] === "?") { const e = s.indexOf(">", i); const end = e < 0 ? s.length : e + 1; out.push({ name: "!", start: i, end }); i = end; } else i++; continue; }
+    const t = { name: m[2].toLowerCase(), close: !!m[1], start: i, attrs: Object.create(null) }; let j = i + m[0].length, done = false;
+    while (j < s.length) {
+      if (s[j] === ">") { j++; done = true; break; }
+      if (ws.test(s[j])) { j++; continue; }
+      attr.lastIndex = j; const a = attr.exec(s);
+      if (!a) { j++; continue; }
+      const k = a[1].toLowerCase(); if (!(k in t.attrs)) t.attrs[k] = a[2] !== undefined ? a[2] : a[3] !== undefined ? a[3] : a[4] || "";
+      j = attr.lastIndex;
+    }
+    if (!done) { out.push({ name: "!", start: i, end: s.length }); break; }
+    t.end = j; out.push(t); i = j;
+    if (!t.close && (t.name === "script" || t.name === "style" || t.name === "title")) {       // their content is not text
+      const e = low.indexOf("</" + t.name, j), end = e < 0 ? s.length : e; if (end > j) out.push({ name: "!", start: j, end }); i = end;
+    }
+  }
+  return out;
 }
+const BREAKS = /^(p|div|tr|li|h[1-6]|table|blockquote)$/;
+function htmlToText(html) {
+  const s = String(html || ""), parts = []; let at = 0;
+  for (const t of tokens(s)) { parts.push(s.slice(at, t.start), t.name === "br" || (t.close && BREAKS.test(t.name)) ? "\n" : " "); at = t.end; }
+  parts.push(s.slice(at));
+  return entities(parts.join("")).replace(/[ \t\u00a0]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+// one value, one line: nothing taken from a mail may start a new line in a saved report or list
+PB.oneLine = (s) => String(s === null || s === undefined ? "" : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, " ");
 PB.htmlToText = htmlToText;
 
 /* ---------- headers and MIME ---------- */
@@ -47,7 +75,7 @@ function parseHeaders(block) {
   for (const h of out) {
     let v = h.raw.slice(h.raw.indexOf(":") + 1).replace(/\r\n(?=[ \t])/g, "").trim();
     if (/[\x80-\xff]/.test(v)) v = decodeText(toBytes(v), "utf-8");
-    h.value = v;
+    h.value = v.length > 16000 ? v.slice(0, 16000) : v;
   }
   return out;
 }
@@ -93,8 +121,8 @@ function parseAddresses(value) {
     if (ch === "," && !q && !a) { if (cur.trim()) out.push(cur.trim()); cur = ""; } else cur += ch;
   }
   return out.map((tok) => {
-    const m = /^([\s\S]*)<([^>]*)>\s*$/.exec(tok), addr = (m ? m[2] : tok).trim().toLowerCase();
-    const name = decodeWords(m ? m[1].trim().replace(/^"([\s\S]*)"$/, "$1").replace(/\\(.)/g, "$1") : "").trim();
+    const lt = tok.lastIndexOf("<"), m = lt >= 0 && tok.endsWith(">") && tok.indexOf(">", lt) === tok.length - 1 ? [tok, tok.slice(0, lt), tok.slice(lt + 1, -1)] : null, addr = (m ? m[2] : tok).trim().toLowerCase().slice(0, 320);
+    const name = decodeWords(m ? m[1].trim().replace(/^"([\s\S]*)"$/, "$1").replace(/\\(.)/g, "$1") : "").trim().slice(0, 500);
     return { name, addr, domain: addr.includes("@") ? addr.slice(addr.lastIndexOf("@") + 1) : "" };
   });
 }
@@ -123,20 +151,27 @@ PB.parse = function (input) {
     const isAtt = p.disposition === "attachment" || (p.filename && p.type !== "text/plain" && p.type !== "text/html") || !/^text\/(plain|html)$/.test(p.type);
     if (!isAtt) {
       const t = decodeText(p.bytes, p.ctParams.charset);
-      if (p.type === "text/html") { if (!msg.html) msg.html = t; } else if (!msg.text) msg.text = t;
+      if (p.type === "text/html") msg.html += (msg.html ? "\n" : "") + t; else msg.text += (msg.text ? "\n" : "") + t;
       return;
     }
     if (p.type.startsWith("multipart/")) return;
     msg.attachments.push({ name: p.filename || (p.type === "message/rfc822" ? "forwarded message.eml" : ""), type: p.type, bytes: p.bytes, size: p.bytes.length, inline: p.disposition !== "attachment" && !!p.cid });
   })(top);
   // pictures written straight into the HTML count too: a QR code can hide there
-  const dre = /<img\b[^>]*\bsrc\s*=\s*["']?data:(image\/[\w.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi; let dm, n = 0;
-  while ((dm = dre.exec(msg.html)) && n < 20) { const bytes = b64(dm[2]); msg.attachments.push({ name: "picture in the message " + (++n), type: dm[1].toLowerCase(), bytes, size: bytes.length, inline: true }); }
+  let n = 0;
+  for (const t of tokens(msg.html)) {
+    if (t.name !== "img" || n >= 20) continue;
+    const src = t.attrs.src || "", dm = /^data:(image\/[\w.+-]{1,40});base64,/i.exec(src.slice(0, 80)); if (!dm) continue;
+    const bytes = b64(src.slice(dm[0].length)); msg.attachments.push({ name: "picture in the message " + (++n), type: dm[1].toLowerCase(), bytes, size: bytes.length, inline: true });
+  }
   msg.subject = decodeWords(msg.get("subject"));
   msg.from = parseAddresses(msg.get("from")); msg.replyTo = parseAddresses(msg.get("reply-to")); msg.to = parseAddresses(msg.get("to")).concat(parseAddresses(msg.get("cc")));
   msg.returnPath = parseAddresses(msg.get("return-path"))[0] || null;
   msg.date = msg.get("date");
-  msg.bodyText = msg.text && msg.text.trim() ? msg.text : htmlToText(msg.html);
+  // what a mail app shows is the HTML part, so that is what gets judged and shown; the plain-text part is checked as well
+  const shown = htmlToText(msg.html), plain = msg.text.trim(), flat = (x) => x.replace(/\s+/g, " ").trim().toLowerCase();
+  msg.bodyText = shown || msg.text;
+  msg.plainText = shown && plain && flat(plain) !== flat(shown) ? msg.text : "";
   msg.looksLikeEmail = !!(msg.get("from") || msg.get("received") || msg.get("subject") || msg.get("date"));
   return msg;
 };
@@ -147,7 +182,7 @@ function parseAuthResults(value) {
   if (segs.length && !/=/.test(segs[0].replace(/\([^)]*\)/g, ""))) res.server = segs.shift().trim().split(/\s+/)[0] || "";
   for (const seg of segs) {
     const m = /^\s*([a-z][\w-]*)\s*=\s*([a-z]+)/i.exec(seg); if (!m) continue;
-    const props = {}, re = /([a-z][\w.-]*)=([^\s;()]+)/gi; let p; const rest = seg.slice(m[0].length).replace(/\([^)]*\)/g, " ");
+    const props = {}, re = /([a-z][\w.-]{0,60})=([^\s;()]{1,500})/gi; let p; const rest = seg.slice(m[0].length).replace(/\([^)]*\)/g, " ");
     while ((p = re.exec(rest))) props[p[1].toLowerCase()] = p[2].replace(/^"|"$/g, "");
     res.methods.push({ method: m[1].toLowerCase(), result: m[2].toLowerCase(), props, comment: (seg.match(/\(([^)]*)\)/) || [])[1] || "" });
   }
@@ -189,12 +224,15 @@ function parseRoute(msg) {
     const semi = v.lastIndexOf(";"), when = semi >= 0 ? Date.parse(v.slice(semi + 1).replace(/\([^)]*\)/g, "").trim()) : NaN;
     const ips = []; let m; const re = /[\[(](?:IPv6:)?([0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}|\d{1,3}(?:\.\d{1,3}){3})[\])]/g;
     while ((m = re.exec(v))) ips.push(m[1]);
-    return { from: (/^from\s+(\S+)/i.exec(v) || [])[1] || "", by: (/\bby\s+(\S+)/i.exec(v) || [])[1] || "", with: (/\bwith\s+(\S+)/i.exec(v) || [])[1] || "",
+    // "from announced-name (looked-up-name [address])": only the part in brackets was written by the receiving server
+    const hm = /^from\s+(\S+)(?:\s+\(([^()]{0,300})\))?/i.exec(v), inner = hm && hm[2] !== undefined ? hm[2] : null;
+    const rdns = inner === null ? null : (/^\s*([a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){0,10}\.[a-z]{2,})\.?(?=\s|\[|$)/i.exec(inner) || [])[1] || "";
+    return { owner: rdns === null ? (hm ? hm[1] : "") : rdns, from: (/^from\s+(\S+)/i.exec(v) || [])[1] || "", by: (/\bby\s+(\S+)/i.exec(v) || [])[1] || "", with: (/\bwith\s+(\S+)/i.exec(v) || [])[1] || "",
       ip: ips.find(isPublicIp) || ips[0] || "", time: isNaN(when) ? null : when, raw: v };
   });
   // the hand-over from the sender's side to the receiver's side: the newest hop where the two server names belong to different owners
   const pub = hops.filter((h) => h.ip && isPublicIp(h.ip));
-  const firstPublic = pub.find((h) => h.from && h.by && orgDomain(h.from) !== orgDomain(h.by)) || pub[0];
+  const firstPublic = pub.find((h) => h.by && orgDomain(h.owner) !== orgDomain(h.by)) || pub[0];
   const order = hops.slice().reverse();                      // oldest first
   for (let i = 1; i < order.length; i++) order[i].delay = order[i].time !== null && order[i - 1].time !== null ? Math.round((order[i].time - order[i - 1].time) / 1000) : null;
   return { hops: order, sendingIp: firstPublic ? firstPublic.ip : "" };
@@ -202,22 +240,19 @@ function parseRoute(msg) {
 
 /* ---------- names that get imitated ---------- */
 const BRANDS = [
-  ["PayPal", ["paypal.com"]], ["Microsoft", ["microsoft.com", "office.com", "office365.com", "outlook.com", "live.com", "microsoftonline.com", "sharepoint.com", "onmicrosoft.com", "linkedin.com"]],
+  ["PayPal", ["paypal.com", "paypal.co.uk", "paypal.de", "paypal.fr", "paypal.it", "paypal.es", "paypal.me"]], ["Microsoft", ["microsoft.com", "office.com", "office365.com", "outlook.com", "live.com", "microsoftonline.com", "sharepoint.com", "onmicrosoft.com", "linkedin.com"]],
   ["Office 365", ["microsoft.com", "office.com", "office365.com", "microsoftonline.com"]], ["Outlook", ["microsoft.com", "outlook.com", "live.com", "office.com"]],
-  ["Apple", ["apple.com", "icloud.com"]], ["iCloud", ["apple.com", "icloud.com"]], ["Amazon", ["amazon.com", "amazonses.com", "amazon.co.uk", "amazon.de", "amazon.ae", "amazon.sa", "amazon.fr", "amazon.in", "amazon.co.jp"]],
-  ["Google", ["google.com", "youtube.com", "googlemail.com"]], ["Netflix", ["netflix.com"]], ["DHL", ["dhl.com", "dhl.de"]], ["FedEx", ["fedex.com"]], ["UPS", ["ups.com"]], ["USPS", ["usps.com"]],
+  ["Apple", ["apple.com", "icloud.com"]], ["iCloud", ["apple.com", "icloud.com"]], ["Amazon", ["amazon.com", "amazonses.com", "amazon.co.uk", "amazon.de", "amazon.ae", "amazon.sa", "amazon.fr", "amazon.in", "amazon.co.jp", "amazon.es", "amazon.it", "amazon.nl", "amazon.ca", "amazon.com.au", "amazon.com.br", "amazon.com.mx", "amazon.se", "amazon.pl", "amazon.com.tr", "amazon.eg", "amazon.sg"]],
+  ["Google", ["google.com", "youtube.com", "googlemail.com", "google.co.uk", "google.de", "google.fr", "google.es", "google.it", "google.ae", "google.co.in", "google.ca", "google.com.au"]], ["Netflix", ["netflix.com"]], ["DHL", ["dhl.com", "dhl.de", "dhl.co.uk", "dhl.fr", "dhl.nl"]], ["FedEx", ["fedex.com"]], ["UPS", ["ups.com"]], ["USPS", ["usps.com"]],
   ["Facebook", ["facebook.com", "facebookmail.com", "meta.com"]], ["Instagram", ["instagram.com"]], ["WhatsApp", ["whatsapp.com"]], ["LinkedIn", ["linkedin.com"]],
-  ["Dropbox", ["dropbox.com", "dropboxmail.com"]], ["DocuSign", ["docusign.com", "docusign.net"]], ["Adobe", ["adobe.com"]], ["Spotify", ["spotify.com"]], ["eBay", ["ebay.com", "ebay.co.uk", "ebay.de"]],
+  ["Dropbox", ["dropbox.com", "dropboxmail.com"]], ["DocuSign", ["docusign.com", "docusign.net"]], ["Adobe", ["adobe.com"]], ["Spotify", ["spotify.com"]], ["eBay", ["ebay.com", "ebay.co.uk", "ebay.de", "ebay.fr", "ebay.it", "ebay.es", "ebay.com.au", "ebay.ca"]],
   ["Binance", ["binance.com"]], ["Coinbase", ["coinbase.com"]], ["Stripe", ["stripe.com"]], ["Revolut", ["revolut.com"]], ["Steam", ["steampowered.com", "steamcommunity.com"]],
   ["Chase", ["chase.com"]], ["Wells Fargo", ["wellsfargo.com"]], ["Bank of America", ["bankofamerica.com"]], ["HSBC", ["hsbc.com", "hsbc.co.uk"]], ["Booking.com", ["booking.com"]],
 ];
 const brandKey = (n) => n.toLowerCase().replace(/[^a-z0-9]/g, "");
-// the brand's own domains, plus its name under a country ending (amazon.es, dhl.co.uk)
-function brandOwns(name, domains, org) {
-  if (domains.includes(org)) return true;
-  const l = org.split("."), rest = l.slice(1).join(".");
-  return l[0] === brandKey(name) && (TWO_LEVEL.has(rest) || /^[a-z]{2}$/.test(rest));
-}
+const brandOwns = (name, domains, org) => domains.includes(org);
+// anyone can open an address at these, so as a SENDER they never speak for the company that runs them
+const OPEN_MAIL = new Set("outlook.com live.com hotmail.com onmicrosoft.com gmail.com googlemail.com icloud.com yahoo.com".split(" "));
 function brandIn(text) {                                     // which imitated name appears in this text
   for (const [name, domains] of BRANDS) {
     const re = new RegExp("(^|[^A-Za-z0-9])" + name.replace(/[.]/g, "\\.").replace(/ /g, "\\s*") + "($|[^A-Za-z0-9])", name.length <= 4 ? "" : "i");
@@ -285,15 +320,20 @@ function checkUrl(href, shown) {
 PB.checkUrl = checkUrl;
 function extractLinks(msg) {
   const seen = new Map(), add = (href, shown, kind) => {
-    href = entities(String(href || "")).trim(); if (!href || href[0] === "#") return;
+    href = PB.oneLine(entities(String(href || "").slice(0, 4000))).trim(); if (!href || href[0] === "#") return;
     const k = href + "\n" + (shown || ""); if (seen.has(k)) return; const c = checkUrl(href, shown); if (c.skip) return; c.kind = kind; seen.set(k, c);
   };
   const html = msg.html || ""; let m;
-  const attr = (tag, name) => { const a = new RegExp("\\b" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i").exec(tag); return a ? (a[1] !== undefined ? a[1] : a[2] !== undefined ? a[2] : a[3]) : ""; };
-  const are = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi; while ((m = are.exec(html))) add(attr(m[1], "href"), htmlToText(m[2]).replace(/\s+/g, " ").slice(0, 200), "link");
-  const fre = /<form\b([^>]*)>/gi; while ((m = fre.exec(html))) add(attr(m[1], "action"), "", "form");
+  const list = tokens(html);
+  for (let i = 0; i < list.length && seen.size < 2000; i++) {
+    const t = list[i]; if (t.close) continue;
+    if (t.name === "a" || t.name === "area") {
+      let end = html.length; for (let j = i + 1; j < list.length; j++) if (list[j].name === "a") { end = list[j].start; break; }
+      add(t.attrs.href, t.name === "a" ? htmlToText(html.slice(t.end, Math.min(end, t.end + 4000))).replace(/\s+/g, " ").slice(0, 200) : "", "link");
+    } else if (t.name === "form") add(t.attrs.action, "", "form");
+  }
   const ure = /\bhttps?:\/\/[^\s<>"')\]]+/gi, text = msg.text || (html ? "" : msg.bodyText);
-  while ((m = ure.exec(text))) add(m[0].replace(/[.,;:!?]+$/, ""), "", "link");
+  while ((m = ure.exec(text)) && seen.size < 2000) { let u = m[0].slice(0, 4000), n = u.length; while (n && ".,;:!?".includes(u[n - 1])) n--; add(u.slice(0, n), "", "link"); }
   return [...seen.values()];
 }
 
@@ -326,7 +366,10 @@ const PHRASES = [
   ["money", 10, "asks for money or promises it", [/\bgift ?cards?\b/i, /\bwire transfer\b/i, /\bbitcoin\b|\bcrypto(currency)?\b|\busdt\b/i, /\bbank (transfer|details|account)\b/i, /\b(new|change of|updated) bank details\b/i, /\bpayment (failed|declined|overdue|pending|was unsuccessful)\b/i, /\boutstanding (invoice|payment|balance)\b/i, /\brefund\b/i, /\byou(('| ha)ve| have) won\b/i, /\blottery\b|\binheritance\b|\bbeneficiary\b/i, /\bwestern union\b|\bmoneygram\b/i, /\bcustoms (fee|charge|duty)\b|\bdelivery fee\b/i]],
 ];
 PB.PHRASES = PHRASES;
-const GREETING = /^\s*(dear|hello|hi|greetings)[ ,]+(valued |dear )?(customer|user|client|member|account holder|sir|madam|sir\/madam|friend|e-?mail user|subscriber|beneficiary)\b/im;
+const GREETING = /^[^\S\r\n]*(dear|hello|hi|greetings)[ ,]{1,10}(valued |dear )?(customer|user|client|member|account holder|sir|madam|sir\/madam|friend|e-?mail user|subscriber|beneficiary)\b/im;
+
+// providers that add their own check result to every mail they receive
+const ALWAYS_STAMPS = new Set("google.com outlook.com yahoo.com protonmail.ch".split(" "));
 
 /* ---------- the analysis ---------- */
 PB.analyze = function (msg) {
@@ -336,13 +379,16 @@ PB.analyze = function (msg) {
   // sender
   if (!msg.get("from")) add("sender", "high", 20, "There is no From line", "Every real email says who it is from.");
   if (msg.from.length > 1) add("sender", "med", 15, "The From line names more than one sender", msg.from.map((a) => a.addr).join(", "));
-  const inName = /[\w.+-]+@[\w-]+(\.[\w-]+)+/.exec(from.name);
+  const inName = /[\w.+-]{1,64}@[\w-]{1,63}(\.[\w-]{1,63}){1,8}/.exec(from.name);
   if (inName && orgDomain(inName[0].split("@")[1].toLowerCase()) !== fromOrg) add("sender", "high", 25, "The sender's name is written to look like a different address", "The name shows " + inName[0] + ", but the mail really comes from " + from.addr + ". Mail apps often show only the name.", { evidence: msg.get("from") });
   const nameBrand = brandIn(from.name);
-  if (nameBrand && from.domain && !brandOwns(nameBrand.name, nameBrand.domains, fromOrg)) add("sender", "high", 25, "The name says " + nameBrand.name + ", the address does not", "The sender calls itself “" + from.name + "” but writes from " + from.domain + ", which is not an address " + nameBrand.name + " uses.", { evidence: msg.get("from") });
+  if (nameBrand && from.domain && (OPEN_MAIL.has(fromOrg) || !brandOwns(nameBrand.name, nameBrand.domains, fromOrg))) add("sender", "high", 25, "The name says " + nameBrand.name + ", the address does not", "The sender calls itself “" + from.name + "” but writes from " + from.domain + ", which is not an address " + nameBrand.name + " uses.", { evidence: msg.get("from") });
   const lk = from.domain ? lookalike(from.domain) : null;
   if (lk) add("sender", "high", 30, "The sender's address imitates " + lk.name, from.domain + " " + lk.how + ".", { evidence: from.addr });
   if (/(^|\.)xn--/.test(from.domain) || /[^\x00-\x7f]/.test(from.domain)) add("sender", "high", 20, "The sender's address uses letters from another alphabet", "Such letters can look identical to ordinary ones and imitate a known name.", { evidence: from.addr });
+  // a second copy of a header lets the app show one thing while a signature covers the other
+  if (msg.all("from").length > 1) add("sender", "high", 30, "The mail has more than one From line", "Real mail has exactly one. Your mail app may show a different sender from the one that was checked.", { evidence: msg.all("from").slice(0, 3).join("  |  ") });
+  if (msg.all("subject").length > 1) add("sender", "med", 15, "The mail has more than one Subject line", "Real mail has exactly one; a second one can slip text past a signature.");
   const rt = msg.replyTo[0];
   if (rt && rt.domain && from.domain && orgDomain(rt.domain) !== fromOrg) add("sender", "med", 15, "Replies go to a different address", "The mail comes from " + from.addr + ", but your answer would go to " + rt.addr + ".", { evidence: "Reply-To: " + msg.get("reply-to") });
   const rp = msg.returnPath;
@@ -352,25 +398,46 @@ PB.analyze = function (msg) {
   if (/undisclosed|^$/.test(msg.get("to").toLowerCase()) && msg.looksLikeEmail) add("sender", "low", 3, "You are not named as the recipient", "The mail was sent to hidden recipients, as mass mailings are.");
 
   // authentication, as recorded on arrival
-  const ars = msg.all("authentication-results").map(parseAuthResults), top = ars[0], auth = { source: "", spf: null, dkim: null, dmarc: null, senderIp: "" };
+  // The sender can write these headers too. One is believed only when it sits above the line in which your provider noted the
+  // sender's address (nothing the sender wrote can be there), or when it comes from a large provider that always adds its own on top.
+  const hs = msg.headers, cut = hs.findIndex((h) => h.lname === "received" && (h.value.match(/\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}/gi) || []).some(isPublicIp));
+  const byHost = (/\bby\s+([^\s;]+)/i.exec(msg.get("received")) || [])[1] || "", byOrg = orgDomain(byHost.toLowerCase());
+  const ars = []; hs.forEach((h, i) => { if (h.lname === "authentication-results") ars.push(Object.assign(parseAuthResults(h.value), { at: i })); });
+  const top = ars[0], auth = { source: "", verified: false, spf: null, dkim: null, dmarc: null, senderIp: "" };
+  const trusted = (at, server) => at >= 0 && ((cut >= 0 && at < cut) || (ALWAYS_STAMPS.has(byOrg) && (server ? orgDomain(server) === byOrg : byOrg === "outlook.com")));
+  const rspfAt = hs.findIndex((h) => h.lname === "received-spf"), rspf = rspfAt >= 0 ? hs[rspfAt].value : "";
+  const arTrusted = !!top && trusted(top.at, top.server);
+  const rspfTrusted = rspfAt >= 0 && ((cut >= 0 && rspfAt < cut) || ALWAYS_STAMPS.has(byOrg));
+  const spfNote = [];
   if (top) {
-    auth.source = top.server || "the receiving server";
-    for (const ar of ars.filter((a) => a.server === top.server)) for (const m of ar.methods) {
+    auth.source = top.server || "the receiving server"; auth.verified = arTrusted;
+    // only the newest header counts; further ones are merged only if they too are above the sender's reach
+    const use = ars.filter((a) => a === top || (arTrusted && cut >= 0 && a.at < cut && a.server === top.server));
+    for (const ar of use) for (const m of ar.methods) {
       if (m.method === "spf" && !auth.spf) auth.spf = m;
       if (m.method === "dmarc" && !auth.dmarc) auth.dmarc = m;
       if (m.method === "dkim" && (!auth.dkim || (m.result === "pass" && auth.dkim.result !== "pass"))) auth.dkim = m;
-      const ip = /sender ip is ([0-9a-f:.]+)/i.exec(m.comment) || /designates? ([0-9a-f:.]+) as/i.exec(m.comment); if (ip && !auth.senderIp) auth.senderIp = ip[1];
+      const ip = /sender ip is ([0-9a-f:.]{2,45})/i.exec(m.comment) || /designates? ([0-9a-f:.]{2,45}) as/i.exec(m.comment); if (ip && !auth.senderIp && arTrusted) auth.senderIp = ip[1];
     }
   }
-  const rspf = msg.get("received-spf");
-  if (rspf) { const ip = /client-ip=([0-9a-f:.]+)/i.exec(rspf); if (ip && !auth.senderIp) auth.senderIp = ip[1]; if (!auth.spf) { auth.spf = { method: "spf", result: (/^\s*(\w+)/.exec(rspf) || [])[1].toLowerCase(), props: {}, comment: "" }; auth.source = auth.source || "the receiving server"; } }
+  if (rspf) {
+    const ip = /client-ip=([0-9a-f:.]{2,45})/i.exec(rspf); if (ip && !auth.senderIp && rspfTrusted) auth.senderIp = ip[1];
+    if (!auth.spf) {
+      const word = (/^\s*([a-z]+)/i.exec(rspf.replace(/\([^()]*\)/g, " ")) || [])[1] || "unknown";
+      auth.spf = { method: "spf", result: word.toLowerCase(), props: {}, comment: "" }; spfNote.push(rspfTrusted);
+      auth.source = auth.source || "the receiving server";
+    }
+  }
+  const spfOk = spfNote.length ? spfNote[0] : arTrusted;
   const src = " (recorded by " + (auth.source || "the receiving server") + ")";
+  const passed = (ok, key, title, detail) => ok ? add("auth", "good", 0, title + " passed", detail, { key })
+    : add("auth", "info", 0, title + " is recorded as passed (unverified)", "This note could have been written by the sender: nothing in the file shows that your mail provider added it" + src + ".", { key });
   if (!top && !rspf) add("auth", "info", 0, "No check result is recorded in this file", "Mail servers normally note on arrival whether the sender passed SPF, DKIM and DMARC. This file has no such note; it may have been saved from a Sent folder or had its headers removed. Switch on the online checks to test the sender's domain now.");
   else {
     const S = auth.spf, D = auth.dkim, M = auth.dmarc;
     if (S) {
       const dom = S.props["smtp.mailfrom"] || S.props["smtp.helo"] || "";
-      if (S.result === "pass") add("auth", "good", 0, "SPF passed", "The sending server is allowed to send for " + (dom.split("@").pop() || "its domain") + src + ".", { key: "spf" });
+      if (S.result === "pass") passed(spfOk, "spf", "SPF", "The sending server is allowed to send for " + (dom.split("@").pop() || "its domain") + src + ".");
       else if (S.result === "fail") add("auth", "high", 25, "SPF failed", "The server that sent this is not on the list of servers allowed to send for that domain" + src + ".", { key: "spf" });
       else if (S.result === "softfail") add("auth", "med", 15, "SPF soft-failed", "The sending server is probably not allowed to send for that domain" + src + ".", { key: "spf" });
       else add("auth", "low", 5, "SPF gave no answer (" + S.result + ")", "The domain does not say which servers may send for it, or the check could not finish" + src + ".", { key: "spf" });
@@ -379,22 +446,26 @@ PB.analyze = function (msg) {
       const d = (D.props["header.d"] || (D.props["header.i"] || "").replace(/^.*@/, "")).toLowerCase();
       if (D.result === "pass") {
         if (d && fromOrg && orgDomain(d) !== fromOrg) add("auth", "low", 6, "DKIM passed, but for a different domain", "The mail is signed by " + d + ", not by " + from.domain + ". The signature proves nothing about the visible sender" + src + ".", { key: "dkim" });
-        else add("auth", "good", 0, "DKIM passed", "The mail carries a valid signature" + (d ? " from " + d : "") + " and was not changed on the way" + src + ".", { key: "dkim" });
+        else passed(arTrusted, "dkim", "DKIM", "The mail carried a valid signature" + (d ? " from " + d : "") + " when it arrived" + src + ".");
       } else if (D.result === "fail") add("auth", "high", 20, "DKIM failed", "The signature does not match the message: it was changed after signing, or the signature is fake" + src + ".", { key: "dkim" });
       else add("auth", "low", 6, D.result === "none" ? "The mail is not signed (DKIM: none)" : "The DKIM signature could not be checked (" + D.result + ")", "Most legitimate senders sign their mail" + src + ".", { key: "dkim" });
     } else add("auth", "low", 6, "No DKIM signature was checked", "Most legitimate senders sign their mail" + src + ".", { key: "dkim" });
     if (M) {
-      if (M.result === "pass") add("auth", "good", 0, "DMARC passed", "The visible sender " + (M.props["header.from"] || from.domain) + " matches a sender that passed the checks" + src + ". A hacked real account also passes, so this is not proof the mail is safe.", { key: "dmarc" });
+      if (M.result === "pass") passed(arTrusted, "dmarc", "DMARC", "The visible sender " + (M.props["header.from"] || from.domain) + " matches a sender that passed the checks" + src + ". A hacked real account also passes, so this is not proof the mail is safe.");
       else if (M.result === "fail") add("auth", "high", 35, "DMARC failed", "The visible sender " + (M.props["header.from"] || from.domain) + " is not backed by SPF or DKIM. This is what a forged sender looks like" + src + ".", { key: "dmarc" });
       else add("auth", "low", 5, M.result === "none" ? "The sender's domain has no DMARC policy" : "DMARC gave no answer (" + M.result + ")", "The sender's domain publishes no policy, so receivers are not told to reject fakes" + src + ".", { key: "dmarc" });
     } else if (S || D) add("auth", "low", 4, "No DMARC result is recorded", "The receiving server did not note whether the visible sender matched" + src + ".", { key: "dmarc" });
-    if (ars.length > 1 && ars.some((a) => a.server !== top.server)) add("auth", "info", 0, "Only the newest check result was used", "The file holds check results from more than one server. Only the one added last (by " + (top.server || "the receiving server") + ") is trusted here; older ones could have been written by the sender.");
+    if ([S && S.result === "pass" && !spfOk, D && D.result === "pass" && !arTrusted, M && M.result === "pass" && !arTrusted].some(Boolean))
+      add("auth", "low", 6, "The passed checks cannot be verified", "Do not count them in the mail's favour. Switch on the online checks to test the sender's domain yourself.");
+    if (ars.length > 1) add("auth", "info", 0, "Only the newest check result was used", "The file holds more than one check result. Lower ones could have been written by the sender and are ignored.");
   }
+  if (msg.all("dkim-signature").some((v) => /(^|;)\s*l\s*=/.test(v))) add("auth", "med", 10, "A signature covers only part of the message", "It was made with a length limit, so text can be added after signing and the signature still passes.");
 
   // links
   const links = extractLinks(msg), bad = links.filter((l) => l.points > 0).sort((a, b) => b.points - a.points);
   for (const l of bad.slice(0, 8)) add("links", l.points >= 20 ? "high" : l.points >= 8 ? "med" : "low", l.points, l.kind === "form" ? "A form in the mail sends what you type to " + l.host : "A link " + l.flags[0], (l.flags.length > 1 ? "Also: " + l.flags.slice(1).join("; ") + ". " : "") + (l.shown ? "Text shown: “" + l.shown.slice(0, 90) + "”." : ""), { evidence: l.href, cap: "links" });
-  if (/<form\b/i.test(msg.html || "")) add("links", "high", 20, "The mail contains a form", "Real companies do not ask you to type passwords or card numbers into an email.", { cap: "links" });
+  const els = tokens(msg.html).filter((t) => !t.close && t.name !== "!");
+  if (els.some((t) => t.name === "form")) add("links", "high", 20, "The mail contains a form", "Real companies do not ask you to type passwords or card numbers into an email.", { cap: "links" });
   const outside = [...new Set(links.filter((l) => l.org && l.org !== fromOrg).map((l) => l.org))];
   if (links.length && outside.length && fromOrg) add("links", "info", 0, outside.length + " other " + (outside.length === 1 ? "site is" : "sites are") + " linked", "The links lead to " + outside.slice(0, 6).join(", ") + (outside.length > 6 ? " and more" : "") + ", not to the sender's own " + fromOrg + ". Common in newsletters; worth a look when the mail claims to be from one company.");
 
@@ -403,18 +474,19 @@ PB.analyze = function (msg) {
   for (const a of atts.filter((x) => x.points > 0)) add("attachments", a.points >= 20 ? "high" : "med", a.points, "Attachment “" + a.name + "”: " + a.flags[0], a.flags.slice(1).join("; "), { cap: "attachments" });
 
   // content
-  const hay = msg.subject + "\n" + msg.bodyText, hits = [];
+  const hay = msg.subject + "\n" + msg.bodyText + "\n" + msg.plainText, hits = [];
   for (const [id, pts, label, list] of PHRASES) {
     const found = []; for (const re of list) { const m = re.exec(hay); if (m && !found.includes(m[0].toLowerCase())) found.push(m[0].toLowerCase()); }
     if (found.length) { hits.push(id); add("content", found.length > 1 ? "med" : "low", pts + Math.min(6, (found.length - 1) * 3), "The wording " + label, "Found: " + found.slice(0, 6).map((x) => "“" + x + "”").join(", ") + ".", { cap: "content" }); }
   }
-  if (GREETING.test(msg.bodyText)) add("content", "low", 4, "It does not address you by name", "It opens with a general greeting. A company you have an account with usually knows your name.", { cap: "content" });
-  const html = msg.html || "", hidden = /<([a-z0-9]+)\b[^>]*style\s*=\s*["'][^"']*(display\s*:\s*none|font-size\s*:\s*0|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*[;"'])[^>]*>\s*[^<\s][^<]{20,}/i.test(html);
+  if (GREETING.test(msg.bodyText) || GREETING.test(msg.plainText)) add("content", "low", 4, "It does not address you by name", "It opens with a general greeting. A company you have an account with usually knows your name.", { cap: "content" });
+  const html = msg.html || "", hidden = els.some((t) => /(display\s*:\s*none|font-size\s*:\s*0(?![.\d])|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*(;|$))/i.test(t.attrs.style || "")
+    && /^\s*[^<\s][^<]{20}/.test(html.slice(t.end, t.end + 200)));
   if (hidden) add("content", "info", 2, "The mail contains hidden text", "Some text is set to be invisible. Marketing mail uses this for the preview line; it is also used to slip past spam filters.", { cap: "content" });
   if ((msg.bodyText.match(/[\u200b\u200c\u200d\u2060\ufeff]/g) || []).length > 8) add("content", "low", 5, "Invisible characters are mixed into the words", "This breaks up words so that filters do not recognise them.", { cap: "content" });
-  const pics = atts.filter((a) => a.type.startsWith("image/")).length + (html.match(/<img\b/gi) || []).length;
+  const imgs = els.filter((t) => t.name === "img"), pics = atts.filter((a) => a.type.startsWith("image/")).length + imgs.length;
   if (pics && msg.bodyText.replace(/\s+/g, " ").trim().length < 60) add("content", "low", 8, "The message is mostly a picture", "There is almost no text to read, so filters and this tool cannot judge the wording. Phishing mails use pictures for that reason.", { cap: "content" });
-  const remote = (html.match(/<img\b[^>]*\bsrc\s*=\s*["']?https?:/gi) || []).length, pixel = /<img\b[^>]*(\b(width|height)\s*=\s*["']?[01]\b[^>]*){2}/i.test(html);
+  const remote = imgs.filter((t) => /^\s*https?:/i.test(t.attrs.src || "")).length, pixel = imgs.some((t) => /^[01](px)?$/.test(t.attrs.width || "") && /^[01](px)?$/.test(t.attrs.height || ""));
   if (remote) add("content", "info", 0, remote + " picture" + (remote === 1 ? "" : "s") + " would be loaded from the internet" + (pixel ? ", including a tracking pixel" : ""), "Opening the mail normally tells the sender that you read it. This page loads none of them.");
 
   // route
@@ -514,7 +586,7 @@ async function dkimVerify(msg, sigHeader, resolve) {
   const rec = txt.find((t) => /(^|;)\s*p=/.test(t)); if (!rec) return Object.assign(out, { result: "nokey", why: "the sender no longer publishes this key (keys are replaced over time)" });
   const kt = {}; rec.split(";").forEach((p) => { const i = p.indexOf("="); if (i > 0) kt[p.slice(0, i).trim().toLowerCase()] = p.slice(i + 1).trim(); });
   if (!kt.p) return Object.assign(out, { result: "nokey", why: "the sender has withdrawn this key" });
-  let body = canonBody(msg.rawBody, bc); if (tags.l && /^\d+$/.test(tags.l)) body = body.slice(0, +tags.l);
+  let body = canonBody(msg.rawBody, bc), unsigned = 0; if (tags.l && /^\d+$/.test(tags.l)) { unsigned = Math.max(0, body.length - +tags.l); body = body.slice(0, +tags.l); }
   const bh = latin1(new Uint8Array(await subtle.digest(hash, toBytes(body))));
   if (btoa(bh) !== tags.bh.replace(/\s+/g, "")) return Object.assign(out, { result: "fail", why: "the body of the message is not the one that was signed (it was changed, or the saved copy differs from what was sent)" });
   const used = {}, lines = [];
@@ -528,6 +600,8 @@ async function dkimVerify(msg, sigHeader, resolve) {
     let ok;
     if (am[1] === "rsa") { const key = await subtle.importKey("spki", b64(kt.p), { name: "RSASSA-PKCS1-v1_5", hash }, false, ["verify"]); ok = await subtle.verify("RSASSA-PKCS1-v1_5", key, sig, data); }
     else { const key = await subtle.importKey("raw", b64(kt.p), { name: "Ed25519" }, false, ["verify"]); ok = await subtle.verify("Ed25519", key, sig, new Uint8Array(await subtle.digest(hash, data))); }
+    const doubled = ["from", "subject"].filter((n) => msg.headers.filter((h) => h.lname === n).length > 1);
+    if (ok && (unsigned || doubled.length)) return Object.assign(out, { result: "partial", why: unsigned ? unsigned + " characters at the end of the message are not covered by the signature, so they may have been added later" : "the mail has more than one " + doubled.join(" and ") + " line, and the signature covers only one of them" });
     return Object.assign(out, ok ? { result: "pass", why: "the signature of " + out.domain + " matches the message", weak: hash === "SHA-1" } : { result: "fail", why: "the signature does not match the signed header lines" });
   } catch (e) { return Object.assign(out, { result: "unsupported", why: "this browser could not use the sender's key (" + (e.message || e.name) + ")" }); }
 }
@@ -542,6 +616,7 @@ PB.online = async function (msg, analysis, resolve) {
   if (dm && dm.error) add("info", 0, "DMARC could not be looked up", dm.error);
   else if (!dm) add("med", 8, "The sender's domain has no DMARC policy", fromDomain + " does not tell mail servers what to do with fakes, so anyone can put it in a From line more easily.", { key: "dmarc-policy" });
   else if (dm.policy === "none") add("low", 3, "The sender's domain only monitors fakes", dm.domain + " publishes DMARC with policy “none”: fakes are reported, not blocked.", { key: "dmarc-policy", evidence: dm.record });
+  else if (dm.policy !== "reject" && dm.policy !== "quarantine") add("med", 8, "The sender's DMARC record is broken", dm.domain + " publishes a DMARC record without a usable policy, so mail servers are not told to stop fakes.", { key: "dmarc-policy", evidence: dm.record });
   else add("good", 0, "The sender's domain tells servers to " + (dm.policy === "reject" ? "reject" : "quarantine") + " fakes", dm.domain + " publishes a DMARC policy of “" + dm.policy + "”. A DMARC pass for this domain means more.", { key: "dmarc-policy", evidence: dm.record });
 
   const envDomain = (msg.returnPath && msg.returnPath.domain) || fromDomain, ip = analysis.route.sendingIp;
@@ -562,7 +637,8 @@ PB.online = async function (msg, analysis, resolve) {
   for (const h of sigs.slice(0, 5)) {
     const r = await safe(() => dkimVerify(msg, h, resolve)); if (r.error) { add("info", 0, "A signature could not be checked", r.error); continue; }
     const aligned = orgDomain(r.domain) === analysis.fromOrg;
-    if (r.result === "pass") { if (!best || aligned) best = r; add("good", 0, "DKIM signature of " + r.domain + " verified now", "The message is unchanged since " + r.domain + " signed it." + (aligned ? "" : " That is not the visible sender's domain (" + fromDomain + "), so it proves nothing about who wrote it.") + (r.weak ? " It uses the old SHA-1 method." : ""), { key: aligned ? "dkim" : undefined }); }
+    if (r.result === "pass") { if (!best || aligned) best = r; add("good", 0, "DKIM signature of " + r.domain + " verified now", "The body and the signed header lines are unchanged since " + r.domain + " signed them." + (aligned ? "" : " That is not the visible sender's domain (" + fromDomain + "), so it proves nothing about who wrote it.") + (r.weak ? " It uses the old SHA-1 method." : ""), { key: aligned ? "dkim" : undefined }); }
+    else if (r.result === "partial") add("med", 15, "DKIM signature of " + r.domain + " covers only part of this mail", r.why + ".", { key: "dkim" });
     else if (r.result === "fail") add("med", 10, "DKIM signature of " + r.domain + " does not verify", r.why + ". Some mail apps change a message slightly when saving it, which also breaks the signature; the result recorded on arrival is more reliable.", { key: "dkim-now" });
     else add("info", 0, "DKIM signature of " + r.domain + " could not be checked", r.why + ".");
   }
@@ -577,6 +653,22 @@ PB.indicators = function (analysis, hashes) {
   if (analysis.route.sendingIp) out.add(analysis.route.sendingIp);
   for (const h of hashes || []) if (h) out.add(h);
   return [...out];
+};
+/* The same indicators, each with its kind and where in the mail it was found. */
+PB.indicatorRows = function (analysis, hashes) {
+  const rows = [], seen = new Set();
+  const isIp = (s) => ip4ToInt(s) !== null || /^\[?[0-9a-f:.]*:[0-9a-f:.]*\]?$/i.test(s);
+  const add = (type, value, source) => { if (!value || seen.has(value)) return; seen.add(value); rows.push({ type, value, source }); };
+  for (const l of analysis.links) { add("url", l.href, "link"); if (l.host) add(isIp(l.host) ? "ip" : "domain", l.host, "link"); }
+  add("domain", analysis.from.domain, "sender"); add("email", analysis.from.addr, "sender");
+  add("ip", analysis.route.sendingIp, "sending server");
+  (hashes || []).forEach((h, i) => add("sha256", h, "attachment" + (analysis.attachments[i] ? " " + analysis.attachments[i].name : "")));
+  return rows;
+};
+PB.indicatorsCsv = function (rows) {
+  // quoted throughout; a leading = + - @ gets an apostrophe so a spreadsheet never runs it as a formula
+  const cell = (s) => '"' + String(s).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+  return ["type,value,source"].concat(rows.map((r) => [r.type, r.value, r.source].map(cell).join(","))).join("\r\n") + "\r\n";
 };
 
 PB._ = { latin1, toBytes, canonBody, canonHeader, parseRoute, extractLinks, checkAttachment, brandIn, ip6ToBig };

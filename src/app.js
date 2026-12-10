@@ -27,8 +27,8 @@ function showNet() {
   $("net").setAttribute("aria-pressed", String(online)); $("net-label").textContent = online ? "Online checks on" : "Offline";
   $("net-box").classList.toggle("on", online); $("net-opts").hidden = !online;
   $("net-text").textContent = online
-    ? "Online checks are on. When you press “Run the online checks”, this page asks a public DNS service for the sender's published mail records. Only domain names are sent, never the email."
-    : "This page is making no connection to the internet. Switch this on if you also want the sender's domain checked live (SPF, DKIM, DMARC). Only domain names would be sent, never the email.";
+    ? "Online checks are on. When you press “Run the online checks”, this page asks a public DNS service for mail records. Only domain names are sent, never the email. The DNS service sees your IP address. The names come from the email, so a sender could choose ones that show them it was checked, or by whom."
+    : "The checks run without any connection. Switch this on if you also want the sender's domain checked live (SPF, DKIM, DMARC). Only domain names would be sent, never the email; the DNS service would see your IP address, and the sender of a targeted mail could learn that it was checked.";
   $("online-run").disabled = !online || !state;
   $("online-text").textContent = online ? "Check the sender's domain live: is the sending server allowed, does the signature still verify, and does the domain protect itself against fakes?"
     : "More can be checked with the online switch at the top of the page: whether the sending server is allowed, whether the signature verifies, and whether the domain protects itself against fakes.";
@@ -56,11 +56,12 @@ let state = null;
 function fail(text) { $("read-err").textContent = text; $("read-err").hidden = !text; }
 async function check(bytes, name) {
   fail("");
+  state = null; $("result").hidden = true; $("online-status").textContent = ""; $("save-status").textContent = ""; showNet();     // never leave an older verdict beside a new file
   if (bytes.length > MAX) return fail("This file is " + size(bytes.length) + ". PhishBasket reads emails up to 40 MB.");
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return fail("This is an Outlook .msg file, which this version cannot read yet. Open the mailbox in a browser and download the email as .eml (see Outlook under step 1), or paste the Internet headers.");
   let msg; try { msg = PB.parse(bytes); } catch (e) { return fail("This file could not be read as an email (" + (e.message || e) + ")."); }
   if (!msg.looksLikeEmail) return fail("This does not look like a saved email: it has no From, Subject, Date or Received line. Save the original message as described in step 1.");
-  const analysis = PB.analyze(msg);
+  let analysis; try { analysis = PB.analyze(msg); } catch (e) { return fail("This email could not be checked (" + (e.message || e) + "). Treat it with suspicion."); }
   state = { msg, analysis, name: name || "pasted text", size: bytes.length, extra: [], onlineFindings: [], hashes: [] };
   $("file-name").textContent = state.name;
   render();
@@ -128,7 +129,7 @@ function render() {
   $("route").replaceChildren(...hops.map((h, i) => el("tr", {}, el("td", { text: i + 1 }), el("td", { text: h.from || "—" }), el("td", { text: h.by || "—" }), el("td", { class: "nw" + (h.ip && h.ip === a.route.sendingIp ? " bad" : ""), text: h.ip || "—" }),
     el("td", { class: "nw", text: h.time ? new Date(h.time).toISOString().replace("T", " ").replace(".000Z", " UTC") : "—" }), el("td", { class: "nw", text: h.delay === null || h.delay === undefined ? "" : h.delay < 0 ? "clock differs" : h.delay < 90 ? h.delay + " s" : Math.round(h.delay / 60) + " min" }))));
 
-  $("view").replaceChildren(...safeView(m.bodyText));
+  $("view").replaceChildren(...safeView(m.bodyText), ...(m.plainText ? [el("div", { class: "dim", text: "\n— the mail also carries this plain-text version, which differs —\n" }), ...safeView(m.plainText)] : []));
   $("raw").textContent = m.headers.map((h) => h.raw.replace(/\r\n/g, "\n")).join("\n");
   $("online-log").hidden = !asked.length; $("online-log").textContent = asked.length ? "Names looked up so far: " + [...new Set(asked)].join(", ") : "";
   showNet();
@@ -161,24 +162,36 @@ function download(name, text, type) {
 }
 const stem = () => (state.name || "email").replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "_").slice(0, 60) || "email";
 function reportText() {
-  const st = state, a = st.analysis, m = st.msg, f = all(), s = PB.score(f), L = [];
+  const st = state, a = st.analysis, m = st.msg, f = all(), s = PB.score(f), L = [], o = PB.oneLine;
   L.push("PhishBasket report", "==================", "", "Result:  " + s.score + " out of 100 - " + s.label, s.advice, "",
-    "From:    " + (m.from[0] ? (m.from[0].name ? m.from[0].name + " " : "") + "<" + m.from[0].addr + ">" : "-"));
-  if (m.replyTo[0]) L.push("Replies: " + m.replyTo[0].addr);
-  L.push("Subject: " + (m.subject || "-"), "Date:    " + (m.date || "-"), "File:    " + st.name + " (" + size(st.size) + ")", "Checked: " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" + (st.onlineFindings.length ? ", including online checks" : ", offline"), "");
+    "From:    " + (m.from[0] ? o((m.from[0].name ? m.from[0].name + " " : "") + "<" + m.from[0].addr + ">") : "-"));
+  if (m.replyTo[0]) L.push("Replies: " + o(m.replyTo[0].addr));
+  L.push("Subject: " + (o(m.subject) || "-"), "Date:    " + (o(m.date) || "-"), "File:    " + o(st.name) + " (" + size(st.size) + ")", "Checked: " + new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC" + (st.onlineFindings.length ? ", including online checks" : ", offline"), "");
   for (const [id, title] of GROUPS) {
     const list = f.filter((x) => x.group === id); if (!list.length) continue;
     L.push(title, "-".repeat(title.length));
-    for (const x of list) { L.push("[" + SEV[x.sev] + (x.points ? " +" + x.points : "") + "] " + x.title); if (x.detail) L.push("    " + x.detail); if (x.evidence) L.push("    > " + x.evidence); }
+    for (const x of list) { L.push("[" + SEV[x.sev] + (x.points ? " +" + x.points : "") + "] " + o(x.title)); if (x.detail) L.push("    " + o(x.detail)); if (x.evidence) L.push("    > " + o(x.evidence)); }
     L.push("");
   }
-  if (a.links.length) { L.push("Links", "-----"); for (const l of a.links) L.push(l.href + (l.flags.length ? "\n    " + l.flags.join("; ") : "")); L.push(""); }
-  if (a.attachments.length) { L.push("Attachments", "-----------"); a.attachments.forEach((x, i) => L.push(x.name + "  " + x.type + "  " + size(x.size) + (st.hashes[i] ? "\n    sha256 " + st.hashes[i] : "") + (x.flags.length ? "\n    " + x.flags.join("; ") : ""))); L.push(""); }
+  if (a.links.length) { L.push("Links", "-----"); for (const l of a.links) L.push(o(l.href) + (l.flags.length ? "\r\n    " + o(l.flags.join("; ")) : "")); L.push(""); }
+  if (a.attachments.length) { L.push("Attachments", "-----------"); a.attachments.forEach((x, i) => L.push(o(x.name + "  " + x.type) + "  " + size(x.size) + (st.hashes[i] ? "\r\n    sha256 " + st.hashes[i] : "") + (x.flags.length ? "\r\n    " + o(x.flags.join("; ")) : ""))); L.push(""); }
   L.push("A result of “no red flags” is not proof that a mail is safe.", "Made by PhishBasket " + VERSION + ", in the browser. The email was not sent anywhere.");
   return L.join("\r\n");
 }
 $("save-report").addEventListener("click", () => download("phishbasket-" + stem() + ".txt", reportText()));
-$("save-iocs").addEventListener("click", () => download("indicators-" + stem() + ".txt", PB.indicators(state.analysis, state.hashes).join("\r\n") + "\r\n"));
+$("save-iocs").addEventListener("click", () => download("indicators-" + stem() + ".txt", PB.indicators(state.analysis, state.hashes).map(PB.oneLine).join("\r\n") + "\r\n"));
+$("save-iocs-csv").addEventListener("click", () => download("indicators-" + stem() + ".csv", PB.indicatorsCsv(PB.indicatorRows(state.analysis, state.hashes)), "text/csv;charset=utf-8"));
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const t = el("textarea", { readonly: "", style: "position:fixed;top:0;left:0;opacity:0" }); t.value = text;   // older browsers, or the clipboard permission refused
+  document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); return ok;
+}
+let copyTimer = 0;
+$("copy-iocs").addEventListener("click", async () => {
+  const list = PB.indicators(state.analysis, state.hashes), ok = list.length && await copyText(list.map(PB.oneLine).join("\r\n") + "\r\n");
+  $("save-status").textContent = !list.length ? "This email has no indicators to copy." : ok ? plural(list.length, "indicator") + " copied to the clipboard." : "The browser did not allow copying. Use one of the save buttons instead.";
+  clearTimeout(copyTimer); copyTimer = setTimeout(() => { $("save-status").textContent = ""; }, 6000);
+});
 $("save-json").addEventListener("click", () => {
   const st = state, a = st.analysis, f = all(), s = PB.score(f);
   download("phishbasket-" + stem() + ".json", JSON.stringify({ tool: "PhishBasket " + VERSION, file: st.name, score: s.score, verdict: s.label, from: a.from, subject: st.msg.subject, date: st.msg.date, sendingIp: a.route.sendingIp,
@@ -188,7 +201,7 @@ $("save-json").addEventListener("click", () => {
     route: a.route.hops.map(({ from, by, ip, time }) => ({ from, by, ip, time: time ? new Date(time).toISOString() : null })) }, null, 2), "application/json");
 });
 $("print").addEventListener("click", () => window.print());
-$("again").addEventListener("click", () => { state = null; $("result").hidden = true; $("file-name").textContent = ""; $("paste").value = ""; fail(""); showNet(); $("step2").scrollIntoView({ behavior: "smooth" }); });
+$("again").addEventListener("click", () => { state = null; $("save-status").textContent = ""; $("result").hidden = true; $("file-name").textContent = ""; $("paste").value = ""; fail(""); showNet(); $("step2").scrollIntoView({ behavior: "smooth" }); });
 
 /* ---- getting the file in ---- */
 async function take(file) { if (!file) return; try { await check(new Uint8Array(await file.arrayBuffer()), file.name); } catch (e) { fail("Something went wrong while checking this file: " + (e.message || e)); } }

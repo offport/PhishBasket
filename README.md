@@ -12,7 +12,7 @@ PhishBasket is **one file**: `phishbasket.html`. There is nothing to install. Yo
 
 ![The result for the built-in made-up example: 100 out of 100, with each red flag explained](docs/result-dark.png)
 
-![An ordinary mail in light mode: no red flags found, and the reminder that this is not proof it is safe](docs/clean-light.png)
+![An ordinary mail: no red flags found, and the reminder that this is not proof it is safe](docs/clean-dark.png)
 
 ## How to use it
 
@@ -22,14 +22,14 @@ PhishBasket is **one file**: `phishbasket.html`. There is nothing to install. Yo
 4. Drop the file on the page, or press **Choose a file**. You can also paste the raw message or only its headers.
 5. Read the result. **Try a made-up example** shows what a phishing mail looks like without needing one of your own.
 
-You can save the result as a text report or as JSON, and save the links, addresses and file fingerprints as a plain list (IOCLens accepts it).
+You can save the result as a text report or as JSON, and save the links, addresses and file fingerprints as a plain list (IOCLens accepts it). The same indicators can be copied to the clipboard in one click, or saved as a CSV file with their kind (URL, domain, IP, email, SHA-256) and where in the mail they were found.
 
 ## What it checks
 
 | Area | Examples |
 |---|---|
 | Sender | The name says one company and the address another; look-alike addresses (`paypa1`, added words, letters from another alphabet); replies going elsewhere; fake "RE:" subjects |
-| Checks on arrival | The SPF, DKIM and DMARC results your mail provider recorded when the mail arrived |
+| Checks on arrival | The SPF, DKIM and DMARC results recorded when the mail arrived. A "passed" that the sender could have written is shown as unverified |
 | Links | The text shows one address and the link goes to another; bare number addresses; the `@` trick; link shorteners; a known name put in front of someone else's address; forms |
 | Attachments | Files that can run programs, double endings (`.pdf.html`), Office files with macros, password-locked archives, a program hiding under another name |
 | QR codes | Pictures are scanned for QR codes, and the address inside goes through the link checks |
@@ -38,11 +38,11 @@ You can save the result as a text report or as JSON, and save the links, address
 
 ## Offline and online
 
-When the page opens it is **offline**: it makes no connection at all, and everything above works.
+When the page opens it is **offline**: the checks make no connection, and everything above works. A copy opened from a website is first downloaded from that web server, which sees your visit; for a sensitive email, download the file and open it from your own computer.
 
 There is one switch, off every time the page opens. With it on, and only when you press **Run the online checks**, the page asks a public DNS service (Cloudflare or Google, your choice) for the mail records the sender's domain publishes. It then checks whether the sending server is allowed to send for that domain (SPF), whether the mail's signature still verifies (DKIM), and whether the domain tells mail servers to reject fakes (DMARC).
 
-Only domain names are sent, never the email. The page lists every name it asked for. The browser itself blocks the page from connecting anywhere except those two DNS services.
+Only domain names are sent, never the email. The page lists every name it asked for, and the browser blocks the page from connecting anywhere except those two DNS services. Two things to know: the DNS service sees your IP address, and some of the names are chosen by whoever wrote the mail, so a targeted sender can learn that it was checked, and possibly by whom.
 
 ## Read this before you rely on it
 
@@ -84,4 +84,8 @@ The page has an **About Phish Basket** section at the bottom. Open it for the te
 
 ## Credits
 
-- [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe, Apache License 2.0, for reading QR codes. Its licence is in `src/vendor/`.
+- [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe, Apache License 2.0, for reading QR codes. Its licence is in `src/vendor/` and inside the page.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

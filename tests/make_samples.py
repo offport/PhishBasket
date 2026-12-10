@@ -120,12 +120,12 @@ def main():
                         canonicalize=(b"relaxed", b"relaxed"), include_headers=[b"from", b"to", b"subject", b"date", b"message-id"])
     (OUT / "dkim-key.txt").write_text("v=DKIM1; k=rsa; p=" + base64.b64encode(pub).decode() + "\n", encoding="utf-8", newline="\n")
     arrival = crlf("""Return-Path: <dana@riverside-club.example>
-Received: from out.riverside-club.example (out.riverside-club.example [198.51.100.7])
-\tby mx.yourmail.example with ESMTPS id ham001; Fri, 27 Nov 2026 16:02:14 +0000
 Authentication-Results: mx.yourmail.example;
 \tspf=pass (mx.yourmail.example: domain of dana@riverside-club.example designates 198.51.100.7 as permitted sender) smtp.mailfrom=dana@riverside-club.example;
 \tdkim=pass header.i=@riverside-club.example header.s=sel1;
 \tdmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=riverside-club.example
+Received: from out.riverside-club.example (out.riverside-club.example [198.51.100.7])
+\tby mx.yourmail.example with ESMTPS id ham001; Fri, 27 Nov 2026 16:02:14 +0000
 """)
     (OUT / "ham.eml").write_bytes(arrival + sig + msg)
     print("wrote", ", ".join(sorted(p.name for p in OUT.iterdir())))

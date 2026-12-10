@@ -5,6 +5,7 @@
 """
 import base64
 import hashlib
+import html as htmllib
 import pathlib
 import re
 
@@ -29,6 +30,8 @@ def main():
         "SAMPLE": base64.b64encode((ROOT / "tests" / "samples" / "phish.eml").read_bytes()).decode(),
         "APP": read("app.js"),
         "VERSION": VERSION,
+        "LICENSE": htmllib.escape((ROOT / "LICENSE").read_text(encoding="utf-8").strip()),
+        "JSQR_LICENSE": htmllib.escape(read("vendor/jsQR-LICENSE.txt")),
     }
     for key, text in parts.items():
         if "</script" in text.lower():
